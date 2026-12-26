@@ -428,6 +428,15 @@ CARDS.forEach((c, i) => { c.no = i + 1; });
 const CARD_MAP = {};
 CARDS.forEach(c => { CARD_MAP[c.id] = c; });
 
+// The page key is a stable card ID. Editions above gold count repeat tours.
+const ALBUM = [...new Set(CARDS.filter(c=>c.set).map(c=>c.set))].map(title=>{
+  const cards=CARDS.filter(c=>c.set===title);
+  return {key:cards[0].id, title, cards};
+});
+const ALBUM_GOAL = CARDS.filter(c=>!c.hidden).length;
+const ALBUM_RESERVE = 50000000;
+const ALBUM_PRICES = [5000000,15000000,40000000,30000000];
+
 const CONFIG = {
     VERSION: '2.3.2',
   INTERVAL_BASE: 10,
@@ -524,7 +533,7 @@ const CONFIG = {
     { id: 'frags-10000', name: '碎片富翁', desc: '累计获得 1 万碎片', type: 'frags', goal: 10000, reward: 1000 },
     { id: 'offline-10000', name: '离线暴富', desc: '单次离线收益达到 1 万碎片', type: 'offline', goal: 10000, reward: 2000 },
     { id: 'nest-1', name: '宝宝出生了', desc: '开启第一枚蛋', type: 'nest', goal: 1, reward: 1000 },
-    { id: 'rogue-1000', name: '千波霸主', desc: '冒险模式单局突破 1000 波', type: 'rogue', goal: 1000, reward: 5000000 },
+    { id: 'rogue-1000', name: '千波远征', desc: '冒险累计通过 1000 波', type: 'rogueTotal', goal: 1000, reward: 5000000 },
     { id: 'secret-egg', name: '幻蛋之秘', desc: '触发神秘的炫彩幻蛋', type: 'secret', goal: 1, reward: 1000000 },
   ],
 };

@@ -74,6 +74,31 @@ function pickCard(rarityId) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+function albumOffer(page, count=ownedCardCount()) {
+  const level=S.album[page.key] || 0;
+  const held=page.cards.filter(c=>S.owned[c.id]>0).length;
+  const required=[360,390,ALBUM_GOAL][Math.min(level,2)];
+  const ready=count>=required && held===page.cards.length;
+  const price=ALBUM_PRICES[Math.min(level,3)];
+  return {level,held,required,ready,price};
+}
+
+function albumBuy(key, expected, starId='') {
+  const page=ALBUM.find(p=>p.key===key);
+  if (!page) return false;
+  const {level,ready,price}=albumOffer(page);
+  if (!ready || level!==expected || level>=1e8 || S.fragments<price) return false;
+  if (level>=3) {
+    const card=CARDS.find(c=>c.id===starId && !c.hidden);
+    if (!card || !S.owned[starId] || S.stars[starId]) return false;
+    S.stars[starId]=true;
+  }
+  S.fragments-=price;
+  S.album[key]=level+1;
+  S.albumDisplay=key;
+  return true;
+}
+
 function stampCost(order, missing) {
   const normal = [12,18,16,18,17,18,13,3][order];
   if (order !== RARITIES.black.order || missing <= 0) return normal;
@@ -177,6 +202,7 @@ function achievementProgress(cfg) {
     case 'offline': return { cur: S.achievements[cfg.id] ? 1 : 0, goal: 1 };
     case 'secret': return { cur: isEggUpgraded() ? 1 : 0, goal: 1 };
     case 'nest': return { cur: S.nestHatches || 0, goal: cfg.goal };
+    case 'rogueTotal': return { cur: S.rogueWins || 0, goal: cfg.goal };
     case 'rogue': return { cur: Math.max(S.rogue ? (S.rogue.wave - 1) : 0, (S.rogueBest && S.rogueBest.wave) || 0), goal: cfg.goal };
   }
   return { cur: 0, goal: 1 };
@@ -238,8 +264,12 @@ function spendFragments() {
   return true;
 }
 
+function bulkFragments() {
+  return Math.max(0, S.fragments - (S.albumReserve ? ALBUM_RESERVE : 0));
+}
+
 function spendAllFragments() {
-  const draws = Math.min(Math.floor(S.fragments / CONFIG.FRAG_COST_PER_DRAW), CONFIG.MAX_FRAG_DRAWS);
+  const draws = Math.min(Math.floor(bulkFragments() / CONFIG.FRAG_COST_PER_DRAW), CONFIG.MAX_FRAG_DRAWS);
   if (draws < 1) return null;
   S.fragments -= draws * CONFIG.FRAG_COST_PER_DRAW;
   const newCards = [];

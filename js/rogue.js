@@ -536,6 +536,7 @@ function rogueSettle(timedOut) {
   const segGain = Math.max(0, R.bank - (R.segBankStart != null ? R.segBankStart : 0));
   const penalty = goalMiss ? segGain : 0;
   const coinsGot = R.bank - penalty;
+  S.rogueWins = (S.rogueWins || 0) + wins;
   S.fragments += frags;
   S.fragEarnedTotal = (S.fragEarnedTotal || 0) + frags;
   S.coins = (S.coins || 0) + coinsGot;
@@ -782,6 +783,7 @@ function rogueRunHTML() {
 function rogueHomeHTML() {
   return '<div class="panel">' +
     '<h3>冒险（肉鸽）</h3>' +
+    '<p>千波远征 · 已结算 ' + S.rogueWins + ' 波' + (S.rogueWins>=1000 ? ' · 已达成' : ' · 还差 ' + (1000-S.rogueWins) + ' 波') + '</p>' +
     '<p>从你<b>已拥有的卡</b>里三选一组建 5 人队伍，迎战一波比一波强的怪物，无限波。<b>上阵会消耗一张该卡</b>（至少留一张在包），结算后不返还。滚动立约 4~99 波（自定义）：未达承诺（含主动撤退）<b>本段赚到的金币全部没收</b>，已兑现段落锁定；每次契约达成都会按波数发放金币奖励，波数越高奖励指数级增长。每波限时 ' + CONFIG.ROGUE.WAVE_TIMEOUT + ' 秒。</p>' +
     '<p><b>弱点时刻</b>：怪物发亮时点击它，造成一次必定暴击的重击；离线挂机由「弱点直觉」等级概率自动命中。</p>' +
     '<p><b>流派机制</b>：每张卡自带 1 层流派被动，强化每 3 级再 +1 层；同族卡层数累加共享，专精一族收益最大；强化 3 次触发<b>超进化</b>，战力大幅增强。</p>' +

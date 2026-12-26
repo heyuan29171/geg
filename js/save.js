@@ -68,6 +68,10 @@ function defaultSave() {
     artMode: 'img',
     anim: true,
     rogueAuto: false,
+    album: {},
+    albumDisplay: '',
+    albumReserve: false,
+    rogueWins: 0,
     stamps: {},
     stars: {},
     landscape: 0,
@@ -116,6 +120,10 @@ function sanitize(raw) {
     artMode: raw.artMode === 'emoji' ? 'emoji' : 'img',
     anim: raw.anim !== false,
     rogueAuto: !!raw.rogueAuto,
+    album: {},
+    albumDisplay: '',
+    albumReserve: false,
+    rogueWins: 0,
     stamps: {},
     stars: {},
     landscape: num(raw.landscape, 0, 0, 4),
@@ -146,6 +154,14 @@ function sanitize(raw) {
     s.owned[c.id] = c.unique ? Math.min(n, 1) : (c.start && n === 0 ? 1 : n);
     if (!c.hidden && s.owned[c.id] && raw.stars?.[c.id] === true) s.stars[c.id] = true;
   });
+  s.albumReserve = raw.albumReserve === true;
+  s.rogueWins = Math.max(num(raw.rogueWins, 0, 0, 1e12), s.rogueBest?.wave || 0,
+    s.achievements['rogue-1000'] ? 1000 : 0);
+  for (const page of ALBUM) {
+    const level = num(raw.album?.[page.key], 0, 0, 1e8);
+    if (level && page.cards.every(c=>s.owned[c.id])) s.album[page.key]=level;
+  }
+  if (typeof raw.albumDisplay==='string' && Object.hasOwn(s.album,raw.albumDisplay)) s.albumDisplay=raw.albumDisplay;
   const rawOwnedAt = raw.ownedAt && typeof raw.ownedAt === 'object' ? raw.ownedAt : {};
   CARDS.forEach(c => {
     s.ownedAt[c.id] = rawOwnedAt[c.id] != null

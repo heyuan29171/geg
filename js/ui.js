@@ -211,9 +211,9 @@ function renderTopbar() {
   if (tbCache.frag !== frag) { tbCache.frag = frag; $id('ts-frag').textContent = frag; }
   if (tbCache.kills !== kills) { tbCache.kills = kills; $id('ts-kills').textContent = kills; }
   const btn = $id('btn-spend-all-frag');
-  const draws = Math.floor(S.fragments / CONFIG.FRAG_COST_PER_DRAW);
+  const draws = Math.floor(bulkFragments() / CONFIG.FRAG_COST_PER_DRAW);
   const capped = Math.min(draws, CONFIG.MAX_FRAG_DRAWS);
-  const label = '用全部碎片抽卡（' + S.fragments + ' 碎片 → ' + capped + ' 抽' + (draws > CONFIG.MAX_FRAG_DRAWS ? '，单次上限 ' + CONFIG.MAX_FRAG_DRAWS + ' 抽' : '') + '）';
+  const label = (S.albumReserve ? '预留 5000 万，使用余量（' : '用全部碎片抽卡（') + bulkFragments() + ' 碎片 → ' + capped + ' 抽' + (draws > CONFIG.MAX_FRAG_DRAWS ? '，单次上限 ' + CONFIG.MAX_FRAG_DRAWS + ' 抽' : '') + '）';
   const disabled = draws < 1;
   if (tbCache.btnLabel !== label) { tbCache.btnLabel = label; btn.textContent = label; }
   if (tbCache.btnDisabled !== disabled) { tbCache.btnDisabled = disabled; btn.disabled = disabled; }
@@ -272,6 +272,7 @@ function formationLineHTML(cardId) {
 
 let rbCache = { row: null, rate: false };
 function renderBattle() {
+  if (currentTab === "battle" && typeof AlbumUI !== "undefined") AlbumUI.display();
   if (currentTab === 'battle' && typeof CollectionDesk !== 'undefined') CollectionDesk.render();
   const rowHTML = battleRowHTML();
   if (rbCache.row !== rowHTML) {
@@ -792,6 +793,7 @@ const SHOP_ITEMS = [
 ];
 
 function renderShop() {
+  if (typeof AlbumUI !== "undefined") AlbumUI.render();
   const list = $id('shop-list');
   if (!list) return;
   list.innerHTML = SHOP_ITEMS.map(it => {
