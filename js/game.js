@@ -170,6 +170,11 @@ function stampCost(order, missing) {
   return Math.min(normal, 2 + Math.ceil(missing / 2));
 }
 
+function expectedDuplicate() {
+  const sum=RARITY_LIST.reduce((a,r)=>a+r.weight,0);
+  return RARITY_LIST.reduce((a,r)=>a+r.weight*r.frag,0)/sum;
+}
+
 function recordDuplicate(r) {
   const frag = RARITIES[r.id].frag;
   S.fragments += frag;
@@ -305,12 +310,18 @@ function checkOfflineAchievements(frags) {
   return n;
 }
 
+function offlineFragments(seconds, speed) {
+  if (seconds < 90) return 0;
+  const rate = Math.min(speed, CONFIG.OFFLINE_KNEE)
+    + Math.max(0, speed - CONFIG.OFFLINE_KNEE) * CONFIG.OFFLINE_EXTRA;
+  return Math.floor(Math.min(seconds, CONFIG.OFFLINE_CAP_HOURS * 3600) * rate / 3 * CONFIG.FRAG_COST_PER_DRAW);
+}
+
 function accrueSince(t0) {
   const elapsed = (Date.now() - t0) / 1000;
   if (elapsed < 90) return null;
   const secs = Math.min(elapsed, CONFIG.OFFLINE_CAP_HOURS * 3600);
-  const pulls = secs / battleInterval();
-  const frags = Math.floor(pulls / 3 * CONFIG.FRAG_COST_PER_DRAW);
+  const frags = offlineFragments(secs, 1 / battleInterval());
   if (frags <= 0) return null;
   S.fragments += frags;
   S.fragEarnedTotal = (S.fragEarnedTotal || 0) + frags;
@@ -408,7 +419,7 @@ function buyNestSlot() {
 
 function pityCost(key) {
   const cfg = CONFIG.SHOP.PITY[key];
-  return Math.round(cfg.baseCost * Math.pow(cfg.growth, (S.pityBought || {})[key] || 0));
+  return Math.round(cfg.baseCost * Math.min(1.5, Math.pow(cfg.growth, (S.pityBought || {})[key] || 0)));
 }
 
 function buyPity(key) {
@@ -441,6 +452,22 @@ function rollShiny(card) {
   if (!card || isEggCard(card)) return false;
   if (isShiny(card.id)) return false;
   if (Math.random() >= CONFIG.SHINY_RATE) return false;
+  return grantShiny(card);
+}
+
+function shinyCredits() {
+  const progress = S.totalPulls + S.nestHatches * CONFIG.HATCH_CREDIT;
+  return Math.max(0, Math.floor(progress / CONFIG.SHINY_STEP) - S.shinySpent);
+}
+
+function redeemShiny(id) {
+  const c = CARD_MAP[id];
+  if (!c || c.hidden || isEggCard(c) || !S.owned[id] || isShiny(id) || !shinyCredits()) return false;
+  S.shinySpent++;
+  return grantShiny(c);
+}
+
+function grantShiny(card) {
   S.shiny = S.shiny || {};
   S.shiny[card.id] = Date.now();
   if (!S.shinySeen) {
@@ -487,20 +514,11 @@ function applyPity(r) {
 
 function rollNestRarity(nest) {
   const n = nest || S.homeNest;
-  const eligible = RARITY_LIST.filter(r => CARDS.some(c => c.rarity === r.id && !c.hidden && !isEggCard(c)));
-  if (Math.random() < CONFIG.HOME_EGG_BOOST) {
-    const oa = RARITIES[CARD_MAP[n.a].rarity].order;
-    const ob = RARITIES[CARD_MAP[n.b].rarity].order;
-    const pool = eligible.filter(r => r.order >= Math.min(oa, ob));
-    const total = pool.reduce((a, r) => a + r.weight, 0);
-    let x = Math.random() * total;
-    for (const r of pool) { x -= r.weight; if (x <= 0) return r; }
-    return pool[pool.length - 1];
-  }
-  const total = eligible.reduce((a, r) => a + r.weight, 0);
-  let x = Math.random() * total;
-  for (const r of eligible) { x -= r.weight; if (x <= 0) return r; }
-  return eligible[eligible.length - 1];
+  if (Math.random() >= CONFIG.HOME_EGG_BOOST) return rollRarity();
+  const tier = Math.min(RARITIES[CARD_MAP[n.a].rarity].order, RARITIES[CARD_MAP[n.b].rarity].order);
+  // Entry pairs still get useful drops. Top pairs retain a chance of a black floor.
+  if (tier >= 6 && Math.random() < (tier - 5) / 10) return rollRarityAbove(6);
+  return rollRarityAbove([2,2,3,3,4,5,5,5][tier]);
 }
 
 function pickNestCard(rarityId) {
@@ -528,7 +546,11 @@ function doNestDraw(nest) {
 function hatchEgg(idx) {
   const n = allNests()[idx || 0];
   if (!n || !n.ready) return null;
+  const bonus = Math.floor(CONFIG.HATCH_SECONDS * expectedDuplicate() / battleInterval());
   const res = doNestDraw(n);
+  res.bonus = bonus;
+  S.fragments += bonus;
+  S.fragEarnedTotal += bonus;
   S.nestHatches = (S.nestHatches || 0) + 1;
   resetNestTimer(n);
   checkAchievements();

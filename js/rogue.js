@@ -13,17 +13,13 @@ const ROGUE_MECH_ORDER = ['growth', 'combo', 'crit', 'smash', 'raid', 'delay', '
 const ROGUE_RARITY_IDX = { white: 0, green: 1, blue: 2, purple: 3, gold: 4, red: 5, black: 6, rainbow: 7 };
 
 function rogueExpectedFrag() {
-  if (ROGUE_EXPECTED == null) {
-    let w = 0, f = 0;
-    RARITY_LIST.forEach(r => { w += r.weight; f += r.weight * r.frag; });
-    ROGUE_EXPECTED = f / w;
-  }
+  if (ROGUE_EXPECTED == null) ROGUE_EXPECTED=expectedDuplicate();
   return ROGUE_EXPECTED;
 }
 
 // 流派 = 卡序号 + 稀有度偏移轮转，保证每族跨稀有度（数值与机制可分开取舍）
 function rogueMechanic(card) {
-  const n = CARDS.indexOf(card);
+  const n = card.no - 1;
   const r = ROGUE_RARITY_IDX[card.rarity] || 0;
   return ROGUE_MECH_ORDER[(n + r * 3) % 8];
 }
@@ -115,7 +111,7 @@ function rogueStats() {
   if (lv.raid) st.raidCut = Math.pow(0.7, lv.raid);
   st.hpCut *= Math.pow(0.71, lv.press);
   st.atkPerSec *= Math.pow(1.4, lv.haste);
-  st.timeBonus += 5 * Math.pow(1.5, lv.delay - 1);
+  if (lv.delay) st.timeBonus += 5 * Math.pow(1.5, lv.delay - 1);
   st.critMult *= Math.pow(1.4, lv.crit);
   st.dmgMult *= Math.pow(1.07, u.damage || 0);
   st.critMult *= Math.pow(1.05, u.critd || 0);
@@ -135,7 +131,7 @@ function rogueTimeout() {
 
 function rogueMonsterHp(wave) {
   const R = S.rogue;
-  const base = Math.max(rogueTeamPower() * CONFIG.ROGUE.MONSTER_BASE, 1);
+  const base = CONFIG.ROGUE.MONSTER_BASE * Math.min(wave, CONFIG.ROGUE.TEAM_LIMIT);
   return Math.min(base * Math.pow(CONFIG.ROGUE.MONSTER_GROWTH0 + CONFIG.ROGUE.MONSTER_GROWTH1 * (wave - 1), wave - 1) * rogueStats().hpCut, 1e308);
 }
 
@@ -168,7 +164,10 @@ function rogueRollOptions() {
   const pool = roguePool().filter(id => !R.team.some(s => s.id === id));
   const opts = [];
   if (R.team.length < CONFIG.ROGUE.TEAM_LIMIT) {
-    const cand = pool.length ? pool : roguePool();
+    if (!pool.length && R.team.length) {
+      return R.team.slice(0, CONFIG.ROGUE.OPTION_COUNT).map(s=>({kind:'up',id:s.id}));
+    }
+    const cand = pool;
     for (let i = cand.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const t = cand[i]; cand[i] = cand[j]; cand[j] = t;
@@ -191,9 +190,7 @@ function rogueRollOptions() {
       opts.push({ kind: 'event', eventId: 'gold', id: 'event' });
     }
   }
-  if (!opts.length) {
-    opts.push({ kind: 'event', eventId: 'gold', id: 'event' });
-  }
+  if (!R.team.length) return opts;
   if (Math.random() < CONFIG.ROGUE.EVENT_CHANCE && opts.length === CONFIG.ROGUE.OPTION_COUNT) {
     const keys = Object.keys(CONFIG.ROGUE.EVENTS);
     const ev = keys[Math.floor(Math.random() * keys.length)];
@@ -218,8 +215,27 @@ function rogueBeginWave() {
   R.weakUsed = false;
 }
 
+function rogueResume() {
+  const r=S.rogue;
+  if (!r) return;
+  if (!r.team.length) {
+    if (!roguePool().length) { S.rogue=null; return; }
+    if (!r.awaiting && (!r.offer?.length || r.offer.some(o=>o.kind!=='new'||S.owned[o.id]<2))) {
+      r.offer=rogueRollOptions();
+    }
+  } else if (!r.awaiting && !r.offer) {
+    const now=performance.now();
+    r.weakAt=now + CONFIG.ROGUE.WEAK_EVERY*1000;
+    if (r.weakActive) r.weakEnd=now+CONFIG.ROGUE.WEAK_WINDOW*1000;
+  }
+}
+
 function rogueStart() {
   if (S.rogue) return false;
+  if (!roguePool().length) {
+    if (typeof toast === 'function') toast('先收集两张相同的卡，再开始冒险');
+    return false;
+  }
   S.rogue = {
     team: [],
     wave: 1,
@@ -335,7 +351,7 @@ function roguePick(optIdx) {
   const R = S.rogue;
   if (!R || !R.offer) return false;
   const opt = R.offer[optIdx];
-  if (!opt) return false;
+  if (!opt || (!R.team.length && opt.kind !== 'new')) return false;
   if (opt.kind === 'event') {
     rogueApplyEvent(opt.eventId);
   } else if (opt.kind === 'new') {
@@ -379,10 +395,10 @@ function rogueDoSwap(newId, fromId) {
 }
 
 // 一次普通命中（可能暴击）
-function rogueBaseHit(st) {
+function rogueBaseHit(st, power=rogueTeamPower()) {
   const R = S.rogue;
   const crit = Math.random() < st.critRate;
-  R.waveHpLeft -= rogueTeamPower() * st.dmgMult * (crit ? st.critMult : 1);
+  R.waveHpLeft -= power * st.dmgMult * (crit ? st.critMult : 1);
 }
 
 // 弱点时刻：周期开窗，窗口内点击怪物造成一次必定暴击的重击；挂机由局外"弱点直觉"概率自动命中
@@ -411,7 +427,7 @@ function rogueWeakStrike() {
 
 function rogueWeakClick() {
   const R = S.rogue;
-  if (!R || R.offer || R.pendingSwap) return false;
+  if (!R || R.awaiting || R.offer || R.pendingSwap) return false;
   if (!R.weakActive || R.weakUsed) return false;
   if (performance.now() > R.weakEnd) { R.weakActive = false; return false; }
   R.weakUsed = true;
@@ -471,14 +487,14 @@ function rogueAttack(now) {
   const R = S.rogue;
   const st = rogueStats();
   const comboL = rogueMechLayer('combo');
-  let hits = 0;
-  const doHit = () => { rogueBaseHit(st); hits++; };
+  const power=rogueTeamPower();
+  const doHit = () => rogueBaseHit(st,power);
   doHit();
   // 连击：链式追加，整段期望攻击次数 = ×1.4^层（对齐攻速口径，无封顶）
   if (comboL) {
     const pStop = Math.pow(1.4, -comboL);
     let guard = 0;
-    while (guard++ < 5000) {
+    while (R.waveHpLeft > 0 && guard++ < 5000) {
       if (Math.random() < pStop) break;
       doHit();
     }
@@ -504,7 +520,9 @@ function rogueTick(now) {
   if (dt <= 0 || S.rogue.offer) return;
   const R = S.rogue;
   R.waveSecs += dt;
+  const wave = R.wave;
   rogueWeakTick(now);
+  if (R.wave !== wave || R.offer || R.awaiting) return;
   if (R.waveSecs >= rogueTimeout()) { rogueSettle(true); return; }
   const st = rogueStats();
   R.attackAcc += dt * st.atkPerSec;
@@ -513,7 +531,7 @@ function rogueTick(now) {
   while (R.attackAcc >= 1 && guard++ < 150) {
     R.attackAcc -= 1;
     rogueAttack(now);
-    if (!S.rogue || S.rogue.offer) return;
+    if (!S.rogue || R.wave !== wave || R.offer || R.awaiting) return;
   }
   if (typeof rogueUpdateDyn === 'function' && typeof currentTab !== 'undefined' && currentTab === 'rogue') rogueUpdateDyn();
 }

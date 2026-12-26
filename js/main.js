@@ -2,6 +2,7 @@
   let onPageHide = null;
   S = Save.load();
   gameInit();
+  rogueResume();
   spawnMonster();
 
   CARDS.filter(c => !c.hidden).forEach(c => {
@@ -43,6 +44,7 @@
       hiddenAt = Date.now();
     } else if (hiddenAt !== null) {
       const off = accrueSince(hiddenAt);
+      lastTick = rogueLastNow = 0;
       hiddenAt = null;
       if (off) toast('离线归来：碎片收益 +' + off.frags + '（相当于 ' + Math.floor(off.frags / CONFIG.FRAG_COST_PER_DRAW) + ' 抽）', '', 6000);
     }
@@ -137,6 +139,18 @@ function bindEvents() {
   $id('nest-picker-search').addEventListener('input', e => {
     pickerQuery = e.target.value.trim();
     renderNestPicker();
+  });
+
+  $id('shiny-choice').addEventListener('change',renderShinyDesk);
+  $id('shiny-redeem').addEventListener('click',()=>{
+    const id=$id('shiny-choice').value;
+    if (!CARD_MAP[id] || !shinyCredits() || !confirm('使用一次自选机会，将「'+effName(CARD_MAP[id])+'」变为异色？')) return;
+    if (redeemShiny(id)) {
+      checkAchievements();
+      Save.write(S);
+      renderShop();
+      renderAll();
+    }
   });
 
   $id('shop-list').addEventListener('click', e => {

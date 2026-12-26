@@ -141,7 +141,8 @@ function showNestModal(res) {
     '<div class="nest-modal-name">' + (c ? effName(c) : '???') + '</div>' +
     '<span class="r-tag r-' + rid + '">' + (res.r ? res.r.name : '') + '</span>';
   const sub = $id('nest-modal-sub');
-  if (sub) sub.textContent = res.isNew ? '新卡！已加入图鉴' : '重复卡，获得 +' + res.frag + ' 碎片';
+  if (sub) sub.textContent = (res.isNew ? '新卡！已加入图鉴' : '重复卡 +' + res.frag + ' 碎片') +
+    ' · 开蛋奖励 +' + res.bonus + ' 碎片 · 异色进度 +1001';
   m.classList.remove('hidden');
 }
 
@@ -762,7 +763,7 @@ function renderHome() {
 function fmtFrag(n) {
   n = Math.round(n);
   if (n >= 1e8) return (Math.round(n / 1e8 * 100) / 100) + ' 亿';
-  if (n >= 1e4) return Math.round(n / 1e4).toLocaleString() + ' 万';
+  if (n >= 1e4 && n % 10000 === 0) return (n / 1e4).toLocaleString() + ' 万';
   return n.toLocaleString();
 }
 
@@ -796,7 +797,28 @@ const SHOP_ITEMS = [
     cost: () => CONFIG.SHOP.COSMETIC_FRAME_COST, can: () => !(S.cosmetics && S.cosmetics.gradFrame) },
 ];
 
+function renderShinyDesk() {
+  const choice=$id('shiny-choice');
+  if (!choice) return;
+  const available=shinyCredits();
+  const points=S.totalPulls + S.nestHatches*CONFIG.HATCH_CREDIT;
+  const left=CONFIG.SHINY_STEP - points%CONFIG.SHINY_STEP;
+  const candidates=CARDS.filter(c=>!c.hidden && !isEggCard(c) && S.owned[c.id] && !isShiny(c.id))
+    .sort((a,b)=>RARITIES[b.rarity].order-RARITIES[a.rarity].order);
+  const key=candidates.map(c=>c.id).join(',');
+  if (choice.dataset.pool!==key) {
+    const old=choice.value;
+    choice.replaceChildren(new Option(candidates.length?'选择一张卡':'当前没有可兑换的卡',''),
+      ...candidates.map(c=>new Option(effName(c)+' · '+RARITIES[c.rarity].name,c.id)));
+    choice.dataset.pool=key;
+    if (candidates.some(c=>c.id===old)) choice.value=old;
+  }
+  $id('shiny-progress').textContent='可选 '+available+' 次 · 距下一次还差 '+left.toLocaleString()+' 点';
+  $id('shiny-redeem').disabled=!available || !choice.value;
+}
+
 function renderShop() {
+  renderShinyDesk();
   if (typeof AlbumUI !== "undefined") AlbumUI.render();
   const list = $id('shop-list');
   if (!list) return;
@@ -833,7 +855,7 @@ function renderSettings() {
     '<div class="formula">战力 = Σ 已拥有成员基础战力 ×（1 + 0.2×(n−1) + 0.05×(n−1)²），n = 已拥有成员数。编队未集齐时按已有成员出战。</div>' +
     '<div class="formula">战斗间隔 = 10s ×（初始蛋队 19.5 战力 / 当前战力）^0.4956，最短 0.005s。编队越强抽得越快。</div>' +
     '<div class="formula">重复卡片自动转碎片：白 1 / 绿 2；蓝及以上 = 该稀有度期望抽数 × 0.65。10 碎片 = 1 抽，平均每抽回本约一半。</div>' +
-    '<div class="formula">离线收益：关闭页面或切走标签页期间，按线上抽卡速度的 1/3 折算为碎片，最多累计 ' + CONFIG.OFFLINE_CAP_HOURS + ' 小时，回到页面自动入账。点击怪物每次缩短下一抽 0.5 秒。</div>' +
+    '<div class="formula">离线收益：关闭页面或切走标签页期间，离开至少 90 秒后按抽数的 1/3 折算碎片，每秒超过 10 抽的部分按 55% 计入，最多累计 ' + CONFIG.OFFLINE_CAP_HOURS + ' 小时，回到页面自动入账。点击怪物每次缩短下一抽 0.5 秒。</div>' +
     '<table class="rate-table"><thead><tr><th>稀有度</th><th>单抽概率</th><th>基础战力</th><th>重复→碎片</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
@@ -975,8 +997,11 @@ function backHTML(c) {
   const shown = c.formation.length >= 8 ? allMembers.slice(0, 8) : allMembers;
   const rest = allMembers.length - shown.length;
   const members = shown.join('') + (rest > 0 ? '<span class="v-mem more">…还有 ' + rest + ' 位</span>' : '');
-  return '<div class="v-sec">掉落概率 <b>' + (c.id === 'egg-rainbow' ? (isEggUpgraded() ? fmtRate(CONFIG.SECRET_EGG_RATE * 100) : '0%') : fmtRate(ratePct(RARITIES[effRarity(c)]))) + '</b></div>' +
-    '<div class="v-sec">重复获得 → 碎片 +' + RARITIES[effRarity(c)].frag + '</div>' +
+  const quantity=CARDS.filter(x=>!x.hidden && !x.unique && x.rarity===c.rarity).length;
+  const chance=ratePct(RARITIES[c.rarity]) / quantity * (S.eggUpgraded ? 1 : 1-CONFIG.SECRET_EGG_RATE);
+  return (isEggCard(c) ? '<div class="v-sec">初始卡 · 幻蛋触发率 '+fmtRate(CONFIG.SECRET_EGG_RATE*100)+'</div>' :
+    '<div class="v-sec">单卡基础掉率 <b>' + Number(chance.toPrecision(4)).toFixed(9).replace(/0+$/,'').replace(/\.$/,'') + '%</b></div>' +
+    '<div class="v-sec">重复获得 → 碎片 +' + RARITIES[c.rarity].frag + '</div>') +
     '<div class="v-sec">战力：单独 ' + fmtBig(basePowerOf(c)) +
     (c.formation.length ? ' / 编队 ' + fmtBig(formationPowerOf(c.id)) + (complete ? '' : '（未集齐）') : '') + '</div>' +
     '<div class="v-sec-title">编队成员（共 ' + (1 + c.formation.length) + ' 张）</div>' +
