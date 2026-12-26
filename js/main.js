@@ -285,10 +285,11 @@ function bindEvents() {
     const act = btn.dataset.rogue;
     if (act === 'start') {
       if (rogueStart()) toast('先立约本局目标波数', '', 3000);
-      else toast('已有一局进行中', 'rc-white');
+      else if (S.rogue) toast('已有一局进行中', 'rc-white');
     } else if (act === 'retreat') {
       const res = rogueRetreat();
-      if (res) toast('撤退结算：碎片 +' + res.frags + ' · 金币 +' + res.coins + '（' + res.wins + ' 波）', '', 5000);
+      if (res?.week) toast('本周挑战结束 · '+res.wins+' 波');
+      else if (res) toast('撤退结算：碎片 +' + res.frags + ' · 金币 +' + res.coins + '（' + res.wins + ' 波）', '', 5000);
     } else if (act === 'showgoal') {
       rogueShowGoal();
     } else if (act === 'weak') {
@@ -307,6 +308,7 @@ function bindEvents() {
       else toast('金币不足或已满级', 'rc-white');
     }
     renderRogue();
+    Save.write(S);
     if (bossOpen) updateBossPanel();
   });
 
@@ -316,10 +318,11 @@ function bindEvents() {
     const g = b.dataset.goal;
     if (g === '0') {
       rogueCancelRun();
+      Save.write(S);
       return;
     }
-    const n = parseInt($id('rogue-goal-input').value, 10);
-    if (!n || n < 4 || n > 99) { toast('立约波数需在 4~99 之间', 'rc-white'); return; }
+    const n = Number($id('rogue-goal-input').value);
+    if (!Number.isInteger(n) || n < 4 || n > 99) { toast('立约波数需在 4~99 之间', 'rc-white'); return; }
     if (rogueChooseGoal(n)) Save.write(S);
   });
 

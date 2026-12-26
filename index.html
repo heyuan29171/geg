@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="css/collection.css">
 <link rel="stylesheet" href="css/album.css">
 <link rel="stylesheet" href="css/campus.css">
+<link rel="stylesheet" href="css/expedition.css">
 </head>
 <body>
 
@@ -315,7 +316,10 @@
 <div id="rogue-goal" class="egg-modal hidden">
   <div class="egg-modal-backdrop"></div>
   <div class="egg-modal-box">
-    <div class="egg-modal-title">本局目标</div>
+    <div class="egg-modal-title">选择契约</div>
+    <div class="rogue-goal-row" id="exp-goals"></div>
+    <p id="exp-preview" class="hint"></p>
+    <label><input type="checkbox" id="exp-auto"> 自动选第一件遗物和免费事件</label>
     <div class="egg-modal-sub" id="rogue-goal-sub"></div>
     <div class="rogue-goal-row">
       <button class="btn rogue-goal-btn cancel" data-goal="0">取消</button>
@@ -364,6 +368,9 @@
 <script src="js/collection.js"></script>
 <script src="js/album.js"></script>
 <script src="js/campus.js"></script>
+<script src="js/traits.js"></script>
+<script src="js/expedition.js"></script>
+<script src="js/expedition-ui.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 const fs=require('node:fs'), path=require('node:path'), assert=require('node:assert/strict');
-const code=['data','save','game','rogue'].map(n=>fs.readFileSync(path.join(__dirname,'../js',n+'.js'),'utf8')).join('\n');
+const code=['data','save','game','rogue','traits','expedition'].map(n=>fs.readFileSync(path.join(__dirname,'../js',n+'.js'),'utf8')).join('\n');
 new Function('assert','location',code+'\n('+test.toString()+')()')(assert,{search:''});
 function test(){
   const rng=Math.random;

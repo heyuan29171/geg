@@ -3,7 +3,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
-const src = ['data','save','game','rogue'].map(name =>
+const src = ['data','save','game','rogue','traits','expedition'].map(name =>
   fs.readFileSync(path.join(root,'js',name+'.js'),'utf8')).join('\n');
 const context = { location:{search:''}, URLSearchParams, assert, TextEncoder, TextDecoder, btoa, atob,
   asset: name => fs.readFileSync(path.join(root,'img/cards',name)) };

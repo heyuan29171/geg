@@ -1,0 +1,92 @@
+/* The expedition uses the same paper, ink and controls as the main campus. */
+.ex-home,.ex-battle { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:14px }
+.ex-battle { grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); align-items:start }
+#rogue-view .ex-home .panel,#rogue-view .ex-battle .panel { min-width:0; margin:0 }
+.ex-between,.ex-actions,.ex-nav,.ex-badges { display:flex; gap:8px; align-items:center; flex-wrap:wrap }
+.ex-between { justify-content:space-between; font-size:13px; padding:4px 0 }
+.ex-actions,.ex-badges { margin-top:14px }
+.ex-nav .chip { flex:1 1 auto; border-radius:12px; padding:9px; font-size:14px; font-weight:650 }
+.ex-track { height:7px; border-radius:20px; background:var(--line); overflow:hidden; margin-top:5px }
+.ex-track i { display:block; height:100%; background:#46b896; border-radius:inherit }
+#rogue-view .ex-week,#rogue-view .ex-hero,.ex-results { position:relative; isolation:isolate; overflow:hidden }
+#rogue-view .ex-home .ex-hero { background:linear-gradient(100deg,var(--panel) 36%,var(--wash)) }
+#rogue-view .ex-week { background:repeating-linear-gradient(0deg,transparent 0 25px,#8196b31c 25px 26px),var(--panel) }
+.ex-week::after,.ex-hero::after { content:"";position:absolute;top:10px;right:17px;width:65px;height:18px;transform:rotate(12deg);background:repeating-linear-gradient(120deg,#e99c6530 0 7px,#fff5 7px 9px),#ffe8a9;z-index:-1 }
+.ex-hero::after { transform:rotate(-12deg);background-color:#a3dbc8 }
+.ex-eyebrow,.ex-ink { color:var(--link); font-size:13px; font-weight:700 }
+#rogue-view :is(.ex-hero,.ex-week,.ex-results,.ex-special) h3 { margin:5px 0 8px;font-size:21px }
+#rogue-view .ex-week button { margin-top:10px }
+.ex-actions small,.ex-effect span,.ex-copy small,.ex-choice small { color:var(--muted);font-size:13px }
+.ex-catalog,.ex-choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr)); gap:10px; margin-top:12px }
+.ex-book h3:not(:first-child) { margin-top:22px }
+.ex-item,.ex-choice { position:relative; padding:12px; border-radius:14px; background:var(--soft);color:var(--text); border:1px solid var(--line); min-width:0; display:flex; align-items:center; gap:10px }
+.ex-item .btn { flex:none; padding:7px 10px; font-size:12px }
+.ex-copy { flex:1; min-width:0; overflow-wrap:anywhere }
+.ex-copy small,.ex-choice small { display:block; line-height:1.5; margin-top:3px }
+.ex-copy .ex-ink { display:inline; color:var(--link) }
+.ex-relic-icon { font-size:26px; line-height:1.35 }
+.ex-tier,.ex-unearned,.ex-badge,.ex-mark { font-weight:650; font-size:11px; display:inline-block; padding:2px 7px; border-radius:8px; white-space:nowrap }
+.ex-choices .ex-tier { position:absolute; right:10px; top:12px }
+.tier-0 { background:#d6eee6;color:#206253 }
+.tier-1 { background:#e6ddff;color:#583895 }
+.tier-2,.ex-badge { background:#ffda74; color:#633e11 }
+.ex-unearned,.ex-mark { color:var(--muted);padding:3px }
+.ex-found { background:var(--wash) }
+.ex-found .ex-mark { color:var(--link) }
+.ex-choice { font:inherit; cursor:pointer; text-align:left; align-items:flex-start; flex-direction:column;gap:4px }
+.ex-choice:hover:not(:disabled) { border-color:var(--link);background:var(--wash) }
+.ex-choice:disabled { cursor:default;opacity:.55 }
+.ex-thumb { width:56px; height:56px;flex:none }
+.ex-thumb,.ex-team .rogue-team-art,.ex-arena .rogue-monster-wrap { border-radius:12px; display:grid; place-items:center; background:var(--panel); position:relative }
+.ex-thumb .emoji-art { font-size:30px }
+.ex-thumb img,.ex-team .rogue-team-art img,.ex-arena .rogue-monster-wrap img { border-radius:inherit;object-fit:contain }
+.ex-arena .rogue-monster-box { padding:18px 10px 12px;margin-top:12px;background:var(--soft);border-radius:15px }
+.ex-arena .rogue-monster-wrap { width:105px;height:105px;border:0;padding:0;margin:0 auto 14px;box-shadow:var(--shade); color:var(--text) }
+.ex-arena.ex-boss .rogue-monster-box { background:linear-gradient(165deg,#f49c6a24,var(--soft));border:1px solid #e69550 }
+.ex-elite .rogue-monster-wrap { outline:2px dashed #ba87de }
+.ex-arena .hpbar { width:85%;max-width:340px }
+.ex-arena .rogue-monster-box h3 { margin:0 0 4px }
+.ex-arena .rogue-monster-box small { color:var(--muted) }
+.ex-arena .rogue-monster-wrap img { width:100%;height:100% }
+.ex-arena .rogue-timer { color:var(--text);font-weight:600 }
+.ex-team .rogue-team { display:grid; grid-template-columns:repeat(auto-fit,minmax(72px,1fr)); gap:10px; margin:12px 0 }
+.ex-team .rogue-team-card { display:flex;flex-direction:column;align-items:center;min-width:0;width:auto; padding:6px 3px; border-radius:12px;background:var(--soft) }
+.ex-team .rogue-team-name { max-width:100% }
+.ex-team .rogue-team-art { width:60px;height:64px; flex:none; margin-bottom:7px }
+.ex-team .rogue-team-art .egg-art { max-height:58px; }
+.ex-team .rogue-team-card.evo { outline:2px solid #c396e7 }
+.ex-effect { display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:10px;font-size:13px; margin:4px 0 }
+.ex-effect b { color:var(--link) }
+.ex-combo { border-radius:10px; padding:8px 12px; margin:7px 0; background:var(--wash); color:var(--link);font-size:13px }
+.ex-kit { margin-top:12px; padding-top:10px; border-top:1px dashed var(--line) }
+.ex-kit summary { cursor:pointer;font-size:14px;color:var(--link);font-weight:700 }
+.ex-kit .ex-catalog {grid-template-columns:1fr}
+.ex-results .ex-between {border-top:1px dashed var(--line);padding:9px 0}
+.skin-paper .rogue-team-art,.ex-thumb.skin-paper {outline:2px dashed #bb8054;outline-offset:1px;box-shadow:0 0 0 4px #fff0c7}
+.skin-mint .rogue-team-art,.ex-thumb.skin-mint {box-shadow:0 0 0 2px #faffee,0 0 0 4px #50ad90,0 4px 0 4px #277e6933}
+.skin-sunset .rogue-team-art,.ex-thumb.skin-sunset {box-shadow:-2px -2px 0 2px #ffc660,2px 2px 0 2px #e66766}
+.skin-night .rogue-team-art,.ex-thumb.skin-night {box-shadow:0 0 0 2px #363260,0 0 0 4px #a39cde}
+.skin-night .rogue-team-art::after,.ex-thumb.skin-night::after {content:"✦";position:absolute;right:-5px;top:-5px;font-size:13px;line-height:18px;width:18px;text-align:center;color:#ffdb80;background:#373060;border-radius:50%}
+@media(max-width:850px){
+ .ex-home,.ex-battle { grid-template-columns:1fr }
+ .ex-nav { gap:5px }
+ .ex-nav .chip { padding:8px 5px; font-size:12px }
+ .ex-choice { display:grid;grid-template-columns:36px 1fr;gap:0 8px;align-items:center }
+ .ex-choice .ex-relic-icon {grid-row:1/3}
+ .ex-choice .ex-tier {top:10px}
+ .ex-choice b {padding-right:42px}
+ .ex-choice small {grid-column:2}
+ .ex-choices {grid-template-columns:1fr}
+}
+@media(max-width:560px){
+ .ex-team .rogue-team {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .ex-team .rogue-team-art {width:56px;height:56px}
+ .ex-results .ex-between {font-size:12px}
+ .ex-week::after,.ex-hero::after {width:40px}
+ .ex-arena .ex-actions .btn {padding:8px;font-size:12px}
+}
+#exp-goals {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+#exp-goals .btn {padding:7px 2px;line-height:1.55}
+#rogue-goal .egg-modal-box {max-height:90vh;overflow-y:auto;width:min(92vw,420px)}
+#rogue-goal label {display:block;margin:10px 0;font-size:13px}
+#exp-preview {font-size:13px}

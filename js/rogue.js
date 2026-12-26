@@ -30,7 +30,7 @@ function rogueSlotPower(slot) {
   let p = ROGUE_BASE_POWER[c.rarity] || 1;
   p *= (S.rogue && S.rogue.powerMult) || 1;
   if (slot.lv >= CONFIG.ROGUE.EVO_LV) p *= (ROGUE_EVO_MULT[c.rarity] || 5);
-  return p;
+  return traitSlot(slot,p);
 }
 
 function rogueTeamPower() {
@@ -81,7 +81,7 @@ function rogueMechEffect(m, layer) {
 
 function rogueStats() {
   const R = S.rogue;
-  const u = S.rogueUpgrades;
+  const u = R?.week ? WEEK_LEVELS : S.rogueUpgrades;
   const st = {
     dmgMult: 1,
     critRate: 0,
@@ -118,6 +118,8 @@ function rogueStats() {
   st.timeBonus += 0.5 * (u.time || 0);
   st.weakAuto = 0.01 * (u.weakauto || 0);
   st.critRate = Math.min(0.9, st.critRate);
+  traitStats(st,lv);
+  if (R) expDamage(R,st);
   if (st.atkPerSec > CONFIG.ROGUE.ATTACK_CAP) {
     st.dmgMult *= st.atkPerSec / CONFIG.ROGUE.ATTACK_CAP;
     st.atkPerSec = CONFIG.ROGUE.ATTACK_CAP;
@@ -126,7 +128,8 @@ function rogueStats() {
 }
 
 function rogueTimeout() {
-  return CONFIG.ROGUE.WAVE_TIMEOUT + rogueStats().timeBonus;
+  const id=expEnemy(S.rogue.wave).id;
+  return (CONFIG.ROGUE.WAVE_TIMEOUT + rogueStats().timeBonus)*(id==='check'?0.9:id==='office'?0.85:1);
 }
 
 function rogueMonsterHp(wave) {
@@ -138,7 +141,7 @@ function rogueMonsterHp(wave) {
 // 碎片只由波数与抽数率决定（同战力同波奖励恒定，局内时长不参与）：
 // 每通过一波 = FRAG_WAVE_SECS 秒挂机当量 × FRAG_EQUIV_MULT 倍
 function rogueRunFrags() {
-  if (!S.rogue) return 0;
+  if (!S.rogue || S.rogue.week) return 0;
   const R = S.rogue;
   const iv = Math.max(0.005, R.baseInterval || battleInterval());
   const wins = Math.max(0, R.wave - 1);
@@ -146,16 +149,18 @@ function rogueRunFrags() {
 }
 
 function rogueWaveCoins(wave) {
-  return Math.floor(CONFIG.ROGUE.COIN_BASE * Math.pow(CONFIG.ROGUE.COIN_GROWTH, wave - 1));
+  return Math.floor(CONFIG.ROGUE.COIN_BASE * Math.pow(CONFIG.ROGUE.COIN_GROWTH, Math.min(160,wave - 1)));
 }
 
-// 契约达成奖励：随波数指数增长，波数越高奖励越夸张
-function rogueContractBonus(wave) {
-  return Math.floor(CONFIG.ROGUE.CONTRACT_BONUS_BASE * Math.pow(CONFIG.ROGUE.CONTRACT_BONUS_GROWTH, wave));
+// Pay the premium once on the sum of base coins in the completed segment.
+function rogueContractBonus(start,length) {
+  let sum=0;
+  for (let w=start;w<start+length;w++) sum+=rogueWaveCoins(w);
+  return Math.round(sum*(expMultiplier(length)-1));
 }
 
-// 卡池：上阵即消耗一张，持有量达到 CONSUME_MIN（至少留一张在包）的卡才能入选
 function roguePool() {
+  if (S.rogue?.week) return CARDS.filter(c=>c.set).map(c=>c.id);
   return CARDS.filter(c => !c.hidden && (S.owned[c.id] || 0) >= CONFIG.ROGUE.CONSUME_MIN).map(c => c.id);
 }
 
@@ -163,45 +168,47 @@ function rogueRollOptions() {
   const R = S.rogue;
   const pool = roguePool().filter(id => !R.team.some(s => s.id === id));
   const opts = [];
-  if (R.team.length < CONFIG.ROGUE.TEAM_LIMIT) {
+  if (R.team.length < traitLimit()) {
     if (!pool.length && R.team.length) {
       return R.team.slice(0, CONFIG.ROGUE.OPTION_COUNT).map(s=>({kind:'up',id:s.id}));
     }
     const cand = pool;
     for (let i = cand.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(rogueRandom() * (i + 1));
       const t = cand[i]; cand[i] = cand[j]; cand[j] = t;
     }
     cand.slice(0, CONFIG.ROGUE.OPTION_COUNT).forEach(id => opts.push({ kind: 'new', id }));
   } else {
     const ups = R.team.slice();
     for (let i = ups.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
+      const j = Math.floor(rogueRandom() * (i + 1));
       const t = ups[i]; ups[i] = ups[j]; ups[j] = t;
     }
     const target = ups[0].id;
     opts.push({ kind: 'up', id: target }, { kind: 'up', id: ups[1].id });
     const from = ups[2].id;
-    const cand = pool.length ? pool : roguePool();
+    const cand = pool;
     if (cand.length) {
-      opts.push({ kind: 'swap', id: cand[Math.floor(Math.random() * cand.length)], from });
+      opts.push({ kind: 'swap', id: cand[Math.floor(rogueRandom() * cand.length)], from });
     } else {
       // 包里没有更多可消耗的卡：用事件卡顶替，避免无选项卡死
       opts.push({ kind: 'event', eventId: 'gold', id: 'event' });
     }
   }
   if (!R.team.length) return opts;
-  if (Math.random() < CONFIG.ROGUE.EVENT_CHANCE && opts.length === CONFIG.ROGUE.OPTION_COUNT) {
+  if (rogueRandom() < CONFIG.ROGUE.EVENT_CHANCE && opts.length === CONFIG.ROGUE.OPTION_COUNT) {
     const keys = Object.keys(CONFIG.ROGUE.EVENTS);
-    const ev = keys[Math.floor(Math.random() * keys.length)];
-    opts[Math.floor(Math.random() * opts.length)] = { kind: 'event', eventId: ev, id: 'event' };
+    const ev = keys[Math.floor(rogueRandom() * keys.length)];
+    opts[Math.floor(rogueRandom() * opts.length)] = { kind: 'event', eventId: ev, id: 'event' };
   }
   return opts;
 }
 
 function rogueBeginWave() {
   const R = S.rogue;
+  traitBeforeWave();
   R.waveHpMax = rogueMonsterHp(R.wave);
+  expStartEnemy(R);
   R.waveHpLeft = R.waveHpMax;
   R.waveSecs = 0;
   R.attackAcc = 0;
@@ -209,7 +216,7 @@ function rogueBeginWave() {
   const st = rogueStats();
   if (st.raidCut < 1) R.waveHpLeft *= st.raidCut;
   if (R.waveHpLeft <= 0) R.waveHpLeft = R.waveHpMax * 0.05;
-  R.weakAt = performance.now() + CONFIG.ROGUE.WEAK_EVERY * (0.8 + Math.random() * 0.4) * 1000;
+  R.weakAt = performance.now() + CONFIG.ROGUE.WEAK_EVERY * (0.8 + rogueRandom() * 0.4) * 1000;
   R.weakActive = false;
   R.weakEnd = 0;
   R.weakUsed = false;
@@ -217,10 +224,11 @@ function rogueBeginWave() {
 
 function rogueResume() {
   const r=S.rogue;
-  if (!r) return;
+  if (!r || r.special) return;
+  if (r.offer && !r.offer.length) r.offer=rogueRollOptions();
   if (!r.team.length) {
     if (!roguePool().length) { S.rogue=null; return; }
-    if (!r.awaiting && (!r.offer?.length || r.offer.some(o=>o.kind!=='new'||S.owned[o.id]<2))) {
+    if (!r.awaiting && (!r.offer?.length || r.offer.some(o=>o.kind!=='new'||(!r.week && S.owned[o.id]<2)))) {
       r.offer=rogueRollOptions();
     }
   } else if (!r.awaiting && !r.offer) {
@@ -230,13 +238,15 @@ function rogueResume() {
   }
 }
 
-function rogueStart() {
+function rogueStart(week="") {
   if (S.rogue) return false;
-  if (!roguePool().length) {
+  if (!week && !roguePool().length) {
     if (typeof toast === 'function') toast('先收集两张相同的卡，再开始冒险');
     return false;
   }
   S.rogue = {
+    week, seed:week ? Number(week.replaceAll('-','')) : 1,
+    special:null, traits:{}, relics:[], badges:[], phase:0, nextHp:1,
     team: [],
     wave: 1,
     baseInterval: battleInterval(),
@@ -264,11 +274,11 @@ function rogueStart() {
   return true;
 }
 
-// 契约机制（滚动）：每段立约 5~10 波，打满重新弹窗续约；金币按段记账，
+// 契约机制（滚动）：每段立约 4~99 波，打满重新弹窗续约；金币按段记账，
 // 未达承诺（含撤退）没收本段赚到的全部金币（已兑现段落锁定），「取消」在段间隙=全额结算离场
 function rogueChooseGoal(n) {
   const R = S.rogue;
-  if (!R || !R.awaiting || !n || n < 4 || n > 99) return false;
+  if (!R || R.special || !R.awaiting || !Number.isInteger(n) || n < 4 || n > 99) return false;
   R.goal = n | 0;
   R.awaiting = false;
   R.segStartWave = R.wave;
@@ -285,7 +295,7 @@ function rogueChooseGoal(n) {
 // 段间隙的出口：打过至少一段则全额结算（拿到 result 页），开局从未开打则整局作废
 function rogueCancelRun() {
   const R = S.rogue;
-  if (!R || !R.awaiting) return false;
+  if (!R || R.special || !R.awaiting) return false;
   if ((R.wave - 1) > 0) {
     const res = rogueSettle(false);
     return !!res;
@@ -319,50 +329,49 @@ function rogueShowGoal() {
       ? '自定义立约 4~99 波后开打（默认 4）；未达承诺（含主动撤退）将失去本段赚到的全部金币。取消则本局作废、无得无损'
       : '上一契约（' + R.lastGoal + ' 波）已兑现，已赚金币锁定。续约 4~99 波继续，取消即全额结算离场';
   }
+  expGoalPreview();
   m.classList.remove('hidden');
 }
 
 function rogueWinWave() {
   const R = S.rogue;
+  if (!R || R.awaiting || R.special || R.offer) return;
+  expRecordWin(R);
+  const won=R.wave++;
+  if (R.week) R.seed=(Number(R.week.replaceAll('-','')) ^ Math.imul(won,2654435761))>>>0;
   R.battleSecs += R.waveSecs;
-  R.bank += rogueWaveCoins(R.wave);
-  R.wave++;
-  // 本段约定波数打满：停下重新立约（不生成 offer）；否则正常进入三选一
-  if (R.goal != null && !R.awaiting && (R.wave - (R.segStartWave != null ? R.segStartWave : R.wave)) >= R.goal) {
-    R.lastGoal = R.goal;
-    R.awaiting = true;
-    const bonus = rogueContractBonus(R.wave);
-    R.bank += bonus;
-    if (typeof toast === 'function') toast('契约达成！金币 +' + fmtSci(bonus), 'rc-gold', 4000);
-    if (typeof renderRogue === 'function') renderRogue();
-    rogueShowGoal();
-    return;
+  R.waveSecs=0;
+  R.bank += rogueWaveCoins(won);
+  R.weakActive=false;
+  if (R.goal && R.wave-R.segStartWave>=R.goal) {
+    R.lastGoal=R.goal;
+    R.awaiting=true;
+    const bonus=rogueContractBonus(R.segStartWave,R.goal);
+    R.bank+=bonus;
+    if (typeof toast==='function') toast('契约达成 · 本段额外金币 '+fmtSci(bonus),'rc-gold');
   }
-  R.offer = rogueRollOptions();
-  R.rerollN = 0;
-  if (typeof renderRogue === 'function') renderRogue();
-  // 自动选强化：开启时直接选第一个选项（swap 除外，需要玩家挑目标）
-  if (S.rogueAuto && R.offer && R.offer[0] && R.offer[0].kind !== 'swap') {
-    roguePick(0);
-  }
+  expSchedule(R,won);
+  if ((R.special || R.awaiting) && typeof window!=='undefined') Save.write(S);
 }
 
 function roguePick(optIdx) {
   const R = S.rogue;
-  if (!R || !R.offer) return false;
+  if (!R || R.special || R.pendingSwap || !R.offer) return false;
   const opt = R.offer[optIdx];
   if (!opt || (!R.team.length && opt.kind !== 'new')) return false;
   if (opt.kind === 'event') {
     rogueApplyEvent(opt.eventId);
   } else if (opt.kind === 'new') {
-    if (R.team.length >= CONFIG.ROGUE.TEAM_LIMIT) return false;
-    if ((S.owned[opt.id] || 0) < CONFIG.ROGUE.CONSUME_MIN) return false;
-    S.owned[opt.id] -= 1;
+    if (R.team.length >= traitLimit()) return false;
+    if (!R.week && (S.owned[opt.id] || 0) < CONFIG.ROGUE.CONSUME_MIN) return false;
+    if (!R.week) S.owned[opt.id] -= 1;
     R.team.push({ id: opt.id, lv: 0 });
+    traitAdded(R.team.at(-1));
   } else if (opt.kind === 'up') {
     const slot = R.team.find(s => s.id === opt.id);
     if (!slot) return false;
     slot.lv++;
+    traitUp(slot);
     R.powerMult = (R.powerMult || 1) * CONFIG.ROGUE.UP_POWER_MULT;
   } else if (opt.kind === 'swap') {
     if (!R.pendingSwap) {
@@ -382,11 +391,12 @@ function roguePick(optIdx) {
 function rogueDoSwap(newId, fromId) {
   const R = S.rogue;
   if (!R || !R.pendingSwap || R.pendingSwap.id !== newId) return false;
-  if ((S.owned[newId] || 0) < CONFIG.ROGUE.CONSUME_MIN) return false;
+  if (!R.week && (S.owned[newId] || 0) < CONFIG.ROGUE.CONSUME_MIN) return false;
   const from = R.team.find(s => s.id === fromId);
   if (!from) return false;
-  S.owned[newId] -= 1;
+  if (!R.week) S.owned[newId] -= 1;
   R.team = R.team.map(s => s.id === fromId ? { id: newId, lv: from.lv } : s);
+  traitAdded(R.team.find(s=>s.id===newId));
   R.pendingSwap = null;
   R.offer = null;
   rogueBeginWave();
@@ -397,8 +407,9 @@ function rogueDoSwap(newId, fromId) {
 // 一次普通命中（可能暴击）
 function rogueBaseHit(st, power=rogueTeamPower()) {
   const R = S.rogue;
-  const crit = Math.random() < st.critRate;
+  const crit = rogueRandom() < st.critRate;
   R.waveHpLeft -= power * st.dmgMult * (crit ? st.critMult : 1);
+  return crit;
 }
 
 // 弱点时刻：周期开窗，窗口内点击怪物造成一次必定暴击的重击；挂机由局外"弱点直觉"概率自动命中
@@ -406,13 +417,13 @@ function rogueWeakTick(nowMs) {
   const R = S.rogue;
   if (R.weakActive && nowMs >= R.weakEnd) {
     R.weakActive = false;
-    R.weakAt = nowMs + CONFIG.ROGUE.WEAK_EVERY * (0.8 + Math.random() * 0.4) * 1000;
+    R.weakAt = nowMs + CONFIG.ROGUE.WEAK_EVERY * (0.8 + rogueRandom() * 0.4) * 1000;
   } else if (!R.weakActive && nowMs >= R.weakAt) {
     R.weakActive = true;
     R.weakEnd = nowMs + CONFIG.ROGUE.WEAK_WINDOW * 1000;
     R.weakUsed = false;
     const st = rogueStats();
-    if (Math.random() < (st.weakAuto || 0)) { rogueWeakStrike(); return; }
+    if (rogueRandom() < (st.weakAuto || 0)) { rogueWeakStrike(); return; }
   }
 }
 
@@ -422,12 +433,12 @@ function rogueWeakStrike() {
   const dmg = rogueTeamPower() * st.dmgMult * st.critMult;
   R.waveHpLeft -= dmg;
   rogueWeakFlash('-' + rogueFmt(dmg));
-  if (R.waveHpLeft <= 0) rogueWinWave();
+  expAfterHit(R);
 }
 
 function rogueWeakClick() {
   const R = S.rogue;
-  if (!R || R.awaiting || R.offer || R.pendingSwap) return false;
+  if (!R || R.special || R.awaiting || R.offer || R.pendingSwap) return false;
   if (!R.weakActive || R.weakUsed) return false;
   if (performance.now() > R.weakEnd) { R.weakActive = false; return false; }
   R.weakUsed = true;
@@ -472,30 +483,28 @@ function rogueApplyEvent(ev) {
     R.bank += rogueWaveCoins(R.wave) * 8;
   } else if (ev === 'evo') {
     if (R.team.length) {
-      const s = R.team[Math.floor(Math.random() * R.team.length)];
+      const s = R.team[Math.floor(rogueRandom() * R.team.length)];
       s.lv += 3;
     }
   } else if (ev === 'layer') {
     const keys = Object.keys(CONFIG.ROGUE.MECHANICS);
-    const m = keys[Math.floor(Math.random() * keys.length)];
+    const m = keys[Math.floor(rogueRandom() * keys.length)];
     R.bonusLayer = R.bonusLayer || {};
     R.bonusLayer[m] = (R.bonusLayer[m] || 0) + 1;
   }
 }
 
-function rogueAttack(now) {
+function rogueAttack(now,st=rogueStats(),power=rogueTeamPower(),comboL=rogueMechLayer('combo')) {
   const R = S.rogue;
-  const st = rogueStats();
-  const comboL = rogueMechLayer('combo');
-  const power=rogueTeamPower();
   const doHit = () => rogueBaseHit(st,power);
-  doHit();
+  const crit=doHit();
+  traitAttack(st,power,crit);
   // 连击：链式追加，整段期望攻击次数 = ×1.4^层（对齐攻速口径，无封顶）
   if (comboL) {
     const pStop = Math.pow(1.4, -comboL);
     let guard = 0;
     while (R.waveHpLeft > 0 && guard++ < 5000) {
-      if (Math.random() < pStop) break;
+      if (rogueRandom() < pStop) break;
       doHit();
     }
   }
@@ -503,19 +512,19 @@ function rogueAttack(now) {
     R.smashT = 0;
     doHit();
     if (st.smashDmg > 1) {
-      R.waveHpLeft -= rogueTeamPower() * st.dmgMult * (st.smashDmg - 1) * (Math.random() < st.critRate ? st.critMult : 1);
+      R.waveHpLeft -= rogueTeamPower() * st.dmgMult * (st.smashDmg - 1) * (rogueRandom() < st.critRate ? st.critMult : 1);
     }
   }
-  if (R.waveHpLeft <= 0) rogueWinWave();
+  expAfterHit(R);
 }
 
 function rogueTick(now) {
   if (!S || !S.rogue) { rogueLastNow = 0; return; }
   // 选卡中 / 契约间隙待立约：局内一切冻结（时间不流失、不打怪不结算）
-  if (S.rogue.offer || S.rogue.awaiting) { rogueLastNow = now; return; }
+  if (S.rogue.special || S.rogue.offer || S.rogue.awaiting) { rogueLastNow = now; return; }
   if (typeof document !== 'undefined' && document.hidden) return;
   if (!rogueLastNow) rogueLastNow = now;
-  const dt = Math.min((now - rogueLastNow) / 1000, 5);
+  const dt = S.rogue.week && now>rogueLastNow ? 0.25 : Math.min((now - rogueLastNow) / 1000, 5);
   rogueLastNow = now;
   if (dt <= 0 || S.rogue.offer) return;
   const R = S.rogue;
@@ -523,14 +532,15 @@ function rogueTick(now) {
   const wave = R.wave;
   rogueWeakTick(now);
   if (R.wave !== wave || R.offer || R.awaiting) return;
-  if (R.waveSecs >= rogueTimeout()) { rogueSettle(true); return; }
+  if (R.waveSecs >= rogueTimeout()) { if (!traitRevive()) rogueSettle(true); return; }
   const st = rogueStats();
   R.attackAcc += dt * st.atkPerSec;
   R.smashT += dt;
+  const power=rogueTeamPower(),comboL=rogueMechLayer('combo');
   let guard = 0;
   while (R.attackAcc >= 1 && guard++ < 150) {
     R.attackAcc -= 1;
-    rogueAttack(now);
+    rogueAttack(now,st,power,comboL);
     if (!S.rogue || R.wave !== wave || R.offer || R.awaiting) return;
   }
   if (typeof rogueUpdateDyn === 'function' && typeof currentTab !== 'undefined' && currentTab === 'rogue') rogueUpdateDyn();
@@ -544,7 +554,7 @@ function rogueSettle(timedOut) {
   const wins = R.wave - 1;
   const totalSecs = R.battleSecs + (R.waveSecs || 0);
   const msCount = Math.floor(wins / CONFIG.ROGUE.MILESTONE_WAVE);
-  const msFrag = Math.floor(CONFIG.ROGUE.MILESTONE_FRAG * msCount * (msCount + 1) / 2);
+  const msFrag = R.week ? 0 : Math.floor(CONFIG.ROGUE.MILESTONE_FRAG * msCount * (msCount + 1) / 2);
   const baseFrags = rogueRunFrags();
   const frags = baseFrags + msFrag;
   // 失约按"本段完成波数"判定：segStartWave 之后的胜利才算本段进度
@@ -553,13 +563,18 @@ function rogueSettle(timedOut) {
   const goalMiss = (R.goal || 0) > 0 && segWins < R.goal;
   const segGain = Math.max(0, R.bank - (R.segBankStart != null ? R.segBankStart : 0));
   const penalty = goalMiss ? segGain : 0;
-  const coinsGot = R.bank - penalty;
-  S.rogueWins = (S.rogueWins || 0) + wins;
-  S.fragments += frags;
-  S.fragEarnedTotal = (S.fragEarnedTotal || 0) + frags;
-  S.coins = (S.coins || 0) + coinsGot;
-  const isBest = !S.rogueBest || wins > S.rogueBest.wave || (wins === S.rogueBest.wave && coinsGot > S.rogueBest.coins);
-  if (isBest) {
+  const coinsGot = R.week ? 0 : R.bank - penalty;
+  if (!R.week) {
+    S.rogueWins = (S.rogueWins || 0) + wins;
+    S.fragments += frags;
+    S.fragEarnedTotal = (S.fragEarnedTotal || 0) + frags;
+    S.coins = (S.coins || 0) + coinsGot;
+  }
+  const best=S.expedition.weekly;
+  const isBest = R.week ? (R.week===expWeek() && (best.week!==R.week || wins>best.best)) :
+    !S.rogueBest || wins > S.rogueBest.wave || (wins === S.rogueBest.wave && coinsGot > S.rogueBest.coins);
+  if (R.week && isBest) S.expedition.weekly={week:R.week,best:wins};
+  if (isBest && !R.week) {
     S.rogueBest = {
       wave: wins,
       team: R.team.map(s => ({ id: s.id, lv: s.lv })),
@@ -570,6 +585,7 @@ function rogueSettle(timedOut) {
     };
   }
   rogueLastResult = {
+    week:R.week, relics:R.relics.slice(), badges:R.badges.slice(),
     wins,
     secs: Math.round(totalSecs),
     frags,
@@ -584,7 +600,7 @@ function rogueSettle(timedOut) {
   };
   S.rogue = null;
   rogueHideGoal();
-  if (typeof checkAchievements === 'function') checkAchievements();
+  if (!R.week && typeof checkAchievements === 'function') checkAchievements();
   if (typeof renderAll === 'function') renderAll();
   return rogueLastResult;
 }
@@ -624,8 +640,11 @@ function rogueCardHTML(slot) {
   const c = CARD_MAP[slot.id];
   const evo = slot.lv >= CONFIG.ROGUE.EVO_LV;
   const mech = rogueMechanic(c);
+  const special=S.expedition.bossArt && S.artMode!=='emoji' &&
+    ENEMIES.find(e=>e.kind==='boss' && e.card===c.id && S.expedition.bosses.includes(e.id));
+  const image=special?'<img class="art-img" src="'+special.image+'" alt="'+special.name+'">':artHTML(c);
   return '<div class="rogue-team-card' + (evo ? ' evo' : '') + '">' +
-    '<div class="rogue-team-art">' + artHTML(c) + '</div>' +
+    '<div class="rogue-team-art">' + image + '</div>' +
     '<div class="rogue-team-name">' + effName(c) + (slot.lv ? ' +' + slot.lv : '') + '</div>' +
     rarityTagHTML(effRarity(c)) +
     '<div class="r-tag r-mech">' + CONFIG.ROGUE.MECHANICS[mech].label + '</div>' +
@@ -660,9 +679,15 @@ function rogueOptionHTML(opt) {
   if (opt.kind === 'new') preview = rogueLayerPreview(mech, 1);
   if (opt.kind === 'up' && (lv + 1) % 3 === 0) preview = rogueLayerPreview(mech, 1);
   if (opt.kind === 'up' && lv + 1 === CONFIG.ROGUE.EVO_LV) preview += ' · 超进化';
-  const kindTxt = opt.kind === 'new' ? '加入队伍（消耗一张）' : (opt.kind === 'up' ? '强化 · 全队战力 ×' + CONFIG.ROGUE.UP_POWER_MULT : '替换继承');
+  const gain = opt.kind==='new' || (opt.kind==='up' && (lv+1)%3===0);
+  if (gain && rogueMechLayer(mech)===1) {
+    const names=FUSIONS.filter(f=>(f.a===mech && rogueMechLayer(f.b)>=2) ||
+      (f.b===mech && rogueMechLayer(f.a)>=2)).map(f=>f.name);
+    if(names.length) preview+=' · 激活 '+names.join('、');
+  }
+  const kindTxt = opt.kind === 'new' ? (S.rogue.week?'周挑战 · 借用':'加入队伍（消耗一张）') : (opt.kind === 'up' ? '强化 · 全队战力 ×' + CONFIG.ROGUE.UP_POWER_MULT : '替换继承');
   const sub = opt.kind === 'new'
-    ? '持有 ×' + S.owned[opt.id]
+    ? (S.rogue.week?'本周公共卡池':'持有 ×' + S.owned[opt.id])
     : (opt.kind === 'up'
       ? '当前 Lv.' + (S.rogue.team.find(s => s.id === opt.id) || { lv: 0 }).lv + ' → Lv.' + ((S.rogue.team.find(s => s.id === opt.id) || { lv: 0 }).lv + 1)
       : '点击后选择要替换的卡，并继承其 Lv.');
@@ -765,74 +790,17 @@ function rogueBestHTML() {
     '<div class="hint">' + new Date(b.updatedAt).toLocaleString() + '</div></div>';
 }
 
-function rogueRunHTML() {
-  const R = S.rogue;
-  const st = rogueStats();
-  const timeout = rogueTimeout();
-  const growth = Math.pow(CONFIG.ROGUE.MONSTER_GROWTH0 + CONFIG.ROGUE.MONSTER_GROWTH1 * (R.wave - 1), R.wave - 1);
-  const mechInfo = Object.keys(CONFIG.ROGUE.MECHANICS).map(m => {
-    const layer = rogueMechLayer(m);
-    const n = rogueBondLevel(m);
-    return layer ? '<div class="rogue-mech-row"><span class="r-tag r-mech">' + CONFIG.ROGUE.MECHANICS[m].label + ' ' + layer + ' 层</span><span class="hint">同族 ' + n + ' 人 · ' + rogueMechEffect(m, layer) + '</span></div>' : '';
-  }).filter(Boolean).join('');
-  return '<div class="panel">' +
-    '<div class="rogue-run-head"><span>第 <b>' + R.wave + '</b> 波</span>' +
-    '<span class="hint">强度 ×' + growth.toFixed(2) + '</span></div>' +
-    '<div class="rogue-monster-box">' +
-    '<div class="rogue-monster-wrap" id="rogue-monster-click" data-rogue="weak">' +
-    '<img class="rogue-monster-img" src="img/monsters/monster.jpg" alt="怪物">' +
-    '<div class="rogue-weak-ring"></div>' +
-    '<span class="rogue-weak-flash" id="rogue-weak-flash"></span>' +
-    '</div>' +
-    '<div class="monster-name">第 ' + R.wave + ' 波入侵者 <span class="hint">' + timeout.toFixed(1) + ' 秒内击杀</span></div>' +
-    '<div class="hpbar"><div class="hpbar-fill" id="rogue-hp-fill" style="width:100%"></div></div>' +
-    '<div class="rogue-timer" id="rogue-hp-text">怪物 HP - / - · 剩余 -</div>' +
-    '<div class="rogue-mechs">' + mechInfo + '</div>' +
-    '</div>' +
-    '<div class="rogue-team-head"><span>本局队伍（' + R.team.length + '/' + CONFIG.ROGUE.TEAM_LIMIT + '）</span>' +
-    '<span class="hint">战力 ' + rogueFmt(rogueTeamPower()) + '</span></div>' +
-    '<div class="rogue-team">' + (R.team.length ? R.team.map(rogueCardHTML).join('') : '<span class="hint">等待第一张卡…</span>') + '</div>' +
-    '<div class="rogue-bank" id="rogue-bank-text"></div>' +
-    '<div class="btn-row"><button class="btn btn-sm" id="rogue-run-auto" data-rogue="autotoggle">自动选强化：' + (S.rogueAuto ? '开' : '关') + '</button>' +
-    '<button class="btn danger" data-rogue="retreat">撤退结算（当前波不计入）</button></div>' +
-    '</div>';
-}
-
-function rogueHomeHTML() {
-  return '<div class="panel">' +
-    '<h3>冒险（肉鸽）</h3>' +
-    '<p>千波远征 · 已结算 ' + S.rogueWins + ' 波' + (S.rogueWins>=1000 ? ' · 已达成' : ' · 还差 ' + (1000-S.rogueWins) + ' 波') + '</p>' +
-    '<p>从三张卡里选一张，组成五人队。<b>上阵消耗一张卡，背包至少保留一张。</b>未完成契约就撤退或超时，会失去本段金币。</p>' +
-    '<div class="btn-row"><button class="btn primary" data-rogue="start">开始冒险</button></div>' +
-    '<details class="rogue-help"><summary>契约、强化与结算规则</summary>' +
-    '<p>每段契约可选 4 至 99 波。达成后锁定本段金币并获得奖励。每波基础时限 ' + CONFIG.ROGUE.WAVE_TIMEOUT + ' 秒。消耗的卡片不返还。</p>' +
-    '<p><b>弱点时刻</b>：怪物发亮时点击它，造成一次必定暴击的重击；离线挂机由「弱点直觉」等级概率自动命中。</p>' +
-    '<p><b>流派机制</b>：每张卡自带 1 层流派被动，强化每 3 级再 +1 层；同族卡层数累加共享，专精一族收益最大；强化 3 次触发<b>超进化</b>，战力大幅增强。</p>' +
-    '<p>三选一可花金币重掷；偶尔出现事件卡。碎片按波数结算：每通过一波 = 当前抽数率挂机 ' + CONFIG.ROGUE.FRAG_WAVE_SECS + ' 秒的收益 ×' + CONFIG.ROGUE.FRAG_EQUIV_MULT + '，同战力同波奖励恒定。金币随波数递增，用于下方局外养成。</p>' +
-    '<p>撤退时按已通过的波数结算碎片。切走浏览器标签页会暂停冒险。</p></details>' +
-    '</div>' + rogueBestHTML() + rogueUpgradesHTML();
-}
-
-function rogueResultHTML() {
-  const r = rogueLastResult;
-  const mins = r.secs / 60;
-  return '<div class="panel">' +
-    '<h3>' + (r.timedOut ? '超时结算' : '撤退结算') + (r.isBest ? ' 🏆 新纪录！' : '') + '</h3>' +
-    '<div class="kv"><span>通过波次</span><b>' + r.wins + ' 波</b></div>' +
-    '<div class="kv"><span>战斗时长</span><b>' + (mins >= 1 ? mins.toFixed(1) + ' 分钟' : r.secs + ' 秒') + '</b></div>' +
-    '<div class="kv"><span>碎片收益</span><b>+' + fmtSci(r.frags) + (r.msFrag > 0 ? ' <span class="hint">（基础 ' + fmtSci(r.baseFrags) + ' + 里程碑 ' + fmtSci(r.msFrag) + '）</span>' : '') + '</b></div>' +
-    (r.penalty > 0 ? '<div class="kv"><span>未达 ' + r.goal + ' 波目标</span><b class="miss-text">-' + fmtSci(r.penalty) + ' 金币</b></div>' : '') +
-    '<div class="kv"><span>金币收益</span><b>+' + fmtSci(r.coins) + '</b></div>' +
-    '<div class="btn-row"><button class="btn primary" data-rogue="start">再来一局</button></div>' +
-    '</div>' + rogueBestHTML() + rogueUpgradesHTML();
-}
+function rogueRunHTML() { return expeditionRun(); }
+function rogueHomeHTML() { return expeditionHome(); }
+function rogueResultHTML() { return expeditionResult(); }
 
 let rogueViewCache = null;
 function renderRogue() {
   const v = $id('rogue-view');
   if (!v) return;
   let html;
-  if (S.rogue && S.rogue.awaiting) html = '<div class="panel"><h3>冒险进行中</h3><p class="hint">' + (S.rogue.goal ? '契约到期，续约后继续。' : '先选定本局目标波数，再开始选卡。') + '</p><div class="btn-row"><button class="btn primary" data-rogue="showgoal">立约</button></div></div>';
+  if (S.rogue?.special) html=expeditionRun();
+  else if (S.rogue && S.rogue.awaiting) html = '<div class="panel"><h3>冒险进行中</h3><p class="hint">' + (S.rogue.goal ? '契约到期，续约后继续。' : '先选定本局目标波数，再开始选卡。') + '</p><div class="btn-row"><button class="btn primary" data-rogue="showgoal">立约</button></div></div>';
   else if (S.rogue) html = rogueRunHTML();
   else if (rogueLastResult) html = rogueResultHTML();
   else html = rogueHomeHTML();
@@ -860,7 +828,7 @@ function rogueUpdateDyn() {
   const left = Math.max(0, timeout - R.waveSecs);
   rogueDyn.fill.style.width = pct + '%';
   rogueDyn.txt.textContent = '怪物 HP ' + rogueFmt(Math.max(0, R.waveHpLeft)) + ' / ' + rogueFmt(R.waveHpMax) + ' · 剩余 ' + left.toFixed(1) + 's';
-  const bankTxt = '金币 <b>' + fmtSci(R.bank) + '</b>（本波 +' + fmtSci(rogueWaveCoins(R.wave)) + '）· 已获基础碎片 <b>' + fmtSci(rogueRunFrags()) + '</b>';
+  const bankTxt = R.week ? '本局金币 '+fmtSci(R.bank)+' · 周挑战只记成绩' : '金币 <b>' + fmtSci(R.bank) + '</b>（本波 +' + fmtSci(rogueWaveCoins(R.wave)) + '）· 已获基础碎片 <b>' + fmtSci(rogueRunFrags()) + '</b>';
   if (rogueDyn.bank.innerHTML !== bankTxt) rogueDyn.bank.innerHTML = bankTxt;
   if (rogueDyn.weakEl) {
     const on = !!R.weakActive && !R.weakUsed && performance.now() <= (R.weakEnd || 0);

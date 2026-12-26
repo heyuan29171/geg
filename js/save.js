@@ -67,6 +67,8 @@ function defaultSave() {
     theme: 'light',
     artMode: 'img',
     anim: true,
+    expedition: expCleanBook(null),
+    expAuto: false,
     rogueAuto: false,
     photos: {},
     album: {},
@@ -121,6 +123,8 @@ function sanitize(raw) {
     theme: raw.theme === 'dark' ? 'dark' : 'light',
     artMode: raw.artMode === 'emoji' ? 'emoji' : 'img',
     anim: raw.anim !== false,
+    expedition: expCleanBook(raw.expedition),
+    expAuto: raw.expAuto===true,
     rogueAuto: !!raw.rogueAuto,
     photos: {},
     album: {},
@@ -158,6 +162,7 @@ function sanitize(raw) {
     s.owned[c.id] = c.unique ? Math.min(n, 1) : (c.start && n === 0 ? 1 : n);
     if (!c.hidden && s.owned[c.id] && raw.stars?.[c.id] === true) s.stars[c.id] = true;
   });
+  expRestore(s.rogue, raw.rogue);
   s.albumReserve = raw.albumReserve === true;
   s.rogueWins = Math.max(num(raw.rogueWins, 0, 0, 1e12), s.rogueBest?.wave || 0,
     s.achievements['rogue-1000'] ? 1000 : 0);
