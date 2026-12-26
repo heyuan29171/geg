@@ -627,10 +627,20 @@ function rogueEventHTML(opt) {
     '</div>';
 }
 
+function rogueLayerPreview(mech, delta) {
+  const before = rogueMechLayer(mech);
+  return CONFIG.ROGUE.MECHANICS[mech].label + ' ' + before + ' → ' + (before + delta) + ' 层';
+}
+
 function rogueOptionHTML(opt) {
   if (opt.kind === 'event') return rogueEventHTML(opt);
   const c = CARD_MAP[opt.id];
   const mech = rogueMechanic(c);
+  const lv = S.rogue.team.find(s => s.id === opt.id)?.lv || 0;
+  let preview = '';
+  if (opt.kind === 'new') preview = rogueLayerPreview(mech, 1);
+  if (opt.kind === 'up' && (lv + 1) % 3 === 0) preview = rogueLayerPreview(mech, 1);
+  if (opt.kind === 'up' && lv + 1 === CONFIG.ROGUE.EVO_LV) preview += ' · 超进化';
   const kindTxt = opt.kind === 'new' ? '加入队伍（消耗一张）' : (opt.kind === 'up' ? '强化 · 全队战力 ×' + CONFIG.ROGUE.UP_POWER_MULT : '替换继承');
   const sub = opt.kind === 'new'
     ? '持有 ×' + S.owned[opt.id]
@@ -644,6 +654,7 @@ function rogueOptionHTML(opt) {
     rarityTagHTML(effRarity(c)) +
     '<div class="rogue-pick-kind r-tag r-kind">' + kindTxt + '</div>' +
     '<div class="rogue-pick-sub">' + sub + '</div>' +
+    (preview ? '<strong class="rogue-pick-sub">' + preview + '</strong>' : '') +
     '<div class="rogue-pick-sub r-tag r-mech">' + CONFIG.ROGUE.MECHANICS[mech].label + '：' + CONFIG.ROGUE.MECHANICS[mech].desc + '</div>' +
     '</div>' +
     '</div>';
@@ -652,6 +663,10 @@ function rogueOptionHTML(opt) {
 function rogueSwapHTML(slot) {
   const c = CARD_MAP[slot.id];
   const mech = rogueMechanic(c);
+  const next = rogueMechanic(CARD_MAP[S.rogue.pendingSwap.id]);
+  const layers = 1 + Math.floor(slot.lv / 3);
+  const change = next === mech ? rogueLayerPreview(mech, 0) :
+    rogueLayerPreview(mech, -layers) + ' · ' + rogueLayerPreview(next, layers);
   return '<div class="rogue-pick-card" data-rogue-swap="' + slot.id + '">' +
     '<div class="rogue-pick-art">' + artHTML(c) + '</div>' +
     '<div class="rogue-pick-info">' +
@@ -659,6 +674,7 @@ function rogueSwapHTML(slot) {
     rarityTagHTML(effRarity(c)) +
     '<div class="rogue-pick-kind r-tag r-mech">' + CONFIG.ROGUE.MECHANICS[mech].label + '：' + CONFIG.ROGUE.MECHANICS[mech].desc + '</div>' +
     '<div class="rogue-pick-sub">替换后继承其 Lv.' + slot.lv + '</div>' +
+    '<strong class="rogue-pick-sub">' + change + '</strong>' +
     '</div>' +
     '</div>';
 }

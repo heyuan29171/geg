@@ -1,0 +1,52 @@
+#collection-desk { --ink:#4943a3; --wash:#eeedff; margin:14px 0; padding:12px 16px; border:1px solid var(--line); border-radius:16px; text-align:left; background:linear-gradient(110deg,var(--wash),var(--panel) 75%); font-size:13px }
+body.dark #collection-desk { --ink:#c2bdff; --wash:#292849 }
+.cd-line,.cd-tabs { display:flex; flex-wrap:wrap; align-items:center; gap:6px }
+.cd-line { justify-content:space-between; gap:10px }
+.cd-line strong { font-size:15px;color:var(--ink) }
+.cd-line small,.cd-btn small { display:block;color:var(--muted);font-size:12px }
+#collection-desk p,#collection-desk>.cd-tabs,#collection-desk>.cd-tabs+.cd-line { margin:12px 0 6px }
+.cd-btn { font:inherit; border:1px solid var(--line); padding:6px 10px; border-radius:9px; color:var(--text); background:var(--panel); cursor:pointer }
+.cd-btn:hover:not(:disabled),.cd-btn.chosen { border-color:var(--ink);color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink) }
+.cd-btn.selected:not(:disabled) { background:#544aba; color:white; border-color:#544aba;box-shadow:none }
+.cd-btn:disabled { opacity:.55;cursor:default }
+.cd-list { display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:6px;max-height:224px;overflow:auto;overscroll-behavior:contain;padding:4px 1px }
+.cd-list .cd-btn { display:flex;align-items:center;text-align:left;gap:7px;padding:5px }
+.cd-art { flex:none;display:grid;place-items:center;width:36px;height:42px;border-radius:6px;overflow:hidden;font-size:24px }
+.cd-art .art-img { width:100%; height:100%; object-fit:cover }
+.cd-art .egg-art { height:100%; width:auto; aspect-ratio:3/4 }
+.cd-teams { display:block }
+.cd-teams>div { border-top:1px solid var(--line);padding:9px 0 }
+.cd-teams .cd-tabs { margin-top:5px }
+.cd-reveal,.cd-up { margin-bottom:10px;border-bottom:1px solid var(--line);padding-bottom:10px }
+.cd-reveal strong { flex:1 }
+.monster-box[data-scene]:not([data-scene="0"]) { position:relative; isolation:isolate; overflow:hidden; border-radius:16px; padding-bottom:14px; background:radial-gradient(circle at 76% 24%,#fffadf 0 21px,#fff4c933 22px 38px,transparent 39px),linear-gradient(175deg,var(--sky),var(--horizon)) }
+.monster-box[data-scene="1"] { --sky:#77bdec;--horizon:#fff6d9;--ridge:#397c78;--ground:#1e5152 }
+.monster-box[data-scene="2"] { --sky:#ae739e;--horizon:#ffbe78;--ridge:#985069;--ground:#512f52 }
+.monster-box[data-scene="3"] { --sky:#12295c;--horizon:#52efc6;--ridge:#286878;--ground:#103545 }
+.monster-box[data-scene="4"] { --sky:#161831;--horizon:#8163ce;--ridge:#4b488f;--ground:#25234e }
+.monster-box[data-scene]:not([data-scene="0"])::before,.monster-box[data-scene]:not([data-scene="0"])::after { content:"";position:absolute;inset:0;z-index:-1;background:var(--ridge);clip-path:polygon(0 42%,8% 53%,21% 31%,40% 65%,55% 69%,74% 54%,85% 36%,100% 56%,100% 100%,0 100%) }
+.monster-box[data-scene]:not([data-scene="0"])::after { background:var(--ground); clip-path:polygon(0 58%,14% 72%,30% 61%,49% 64%,68% 56%,87% 65%,100% 50%,100% 100%,0 100%) }
+.monster-box[data-scene]:not([data-scene="0"]) :is(.monster-name,.monster-timer,.monster-timer b,.hint) { color:white }
+.monster-box[data-scene]:not([data-scene="0"]) #monster-img { border-radius:22px;box-shadow:0 6px 24px #21244345 }
+.card-starred:is(.mini-card,.codex-cell,.bag-row) { position:relative }
+.card-starred:is(.mini-card,.codex-cell,.bag-row)::after { content:'★'; position:absolute; top:3px; left:3px; border-radius:50%; background:#43285a; color:#ffdc65; font:14px/19px system-ui; width:19px; text-align:center; pointer-events:none; z-index:2 }
+#toasts { pointer-events:none }
+#toasts .toast:nth-last-child(n+5) { display:none }
+.quick-actions { flex-wrap:wrap; gap:8px }
+.quick-actions .hint { font-size:12px }
+@media(max-width:650px) {
+ #toasts .toast:not(:last-child) { display:none }
+ #toasts .toast { max-height:16vh; overflow:hidden }
+ #collection-desk { padding:10px }
+ .cd-list { grid-template-columns:repeat(2,minmax(0,1fr)) }
+ .cd-btn { padding:6px 8px }
+ .cd-art { width:30px;height:36px }
+}
+#tab-battle .art-img.sticker, body .art-img.sticker { object-fit:contain; background-color:white; border-radius:inherit }
+body .art-img.sticker-blue { border-block:3px solid #bcdcf5 }
+body .art-img.sticker-purple { border-block:4px solid #d5c0f3 }
+body .art-img.sticker-gold { border-block:5px double #dfac48 }
+body .art-img.sticker-red { border-block:5px double #d65949 }
+body .art-img.sticker-black { border-block:6px double #423850; outline:1px solid #e1b46d; outline-offset:-3px }
+body .art-img.sticker-rainbow { border-block:6px solid; border-image:linear-gradient(110deg,#ef797a,#ffcd62,#80dbab,#75bcea,#b199e5) 1 }
+body :is(.mini-art,.cd-art,.rogue-team-art) .art-img.sticker { border:0; outline:none }

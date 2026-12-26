@@ -68,6 +68,10 @@ function defaultSave() {
     artMode: 'img',
     anim: true,
     rogueAuto: false,
+    stamps: {},
+    stars: {},
+    landscape: 0,
+    hunt: '',
     eggUpgraded: false,
     achievements: {},
     fragEarnedTotal: 0,
@@ -112,6 +116,10 @@ function sanitize(raw) {
     artMode: raw.artMode === 'emoji' ? 'emoji' : 'img',
     anim: raw.anim !== false,
     rogueAuto: !!raw.rogueAuto,
+    stamps: {},
+    stars: {},
+    landscape: num(raw.landscape, 0, 0, 4),
+    hunt: typeof raw.hunt === 'string' && CARDS.some(c => !c.hidden && !c.start && c.id === raw.hunt && RARITIES[c.rarity].order < 4) ? raw.hunt : '',
     eggUpgraded: !!raw.eggUpgraded,
     achievements: raw.achievements && typeof raw.achievements === 'object' ? raw.achievements : {},
     fragEarnedTotal: num(raw.fragEarnedTotal, 0, 0, 1e15),
@@ -136,6 +144,7 @@ function sanitize(raw) {
     const def = c.start ? 1 : 0;
     const n = num(rawOwned[c.id], def, 0, 1e9);
     s.owned[c.id] = c.unique ? Math.min(n, 1) : (c.start && n === 0 ? 1 : n);
+    if (!c.hidden && s.owned[c.id] && raw.stars?.[c.id] === true) s.stars[c.id] = true;
   });
   const rawOwnedAt = raw.ownedAt && typeof raw.ownedAt === 'object' ? raw.ownedAt : {};
   CARDS.forEach(c => {
@@ -145,6 +154,7 @@ function sanitize(raw) {
   });
   RARITY_LIST.forEach(r => {
     const rawRc = raw.rarityCounts && typeof raw.rarityCounts === 'object' ? raw.rarityCounts : {};
+    s.stamps[r.id] = num(raw.stamps && raw.stamps[r.id], 0, 0, 1e12);
     s.rarityCounts[r.id] = num(rawRc[r.id], 0, 0, 1e12);
   });
   return s;

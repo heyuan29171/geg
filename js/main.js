@@ -162,6 +162,8 @@ function bindEvents() {
   bindSortRow($id('bag-sorts'), bagSort, renderBackpack);
 
   $id('codex-state-filters').addEventListener('click', e => {
+    const series = e.target.closest('[data-series]');
+    if (series) { codexSeries = series.dataset.series; renderCodex(); return; }
     const own = e.target.closest('[data-own]');
     if (own) { codexOwned = own.dataset.own; renderCodex(); return; }
     const sh = e.target.closest('[data-shiny]');

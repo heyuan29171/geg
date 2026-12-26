@@ -1,5 +1,6 @@
 let currentTab = 'battle';
 let codexFilter = 'all';
+let codexSeries = 'all';
 let bagFilter = 'all';
 let codexOwned = 'all';
 let codexShiny = 'all';
@@ -34,7 +35,8 @@ function ratePct(r) { return r.weight / RATE_TOTAL * 100; }
 function frameClass(card, forcePlain) {
   const sh = !forcePlain && S && S.shiny && S.shiny[card.id] ? ' shiny' : '';
   const grad = S && S.cosmetics && S.cosmetics.gradFrame ? ' frame-grad' : '';
-  return 'frame frame-' + effRarity(card) + sh + grad;
+  const star = !forcePlain && S?.stars?.[card.id] ? ' card-starred' : '';
+  return 'frame frame-' + effRarity(card) + sh + grad + star;
 }
 
 function rarityTagHTML(r) { return '<span class="r-tag r-' + r + '">' + RARITIES[r].name + '</span>'; }
@@ -49,7 +51,8 @@ function eggStyle(card) {
 
 function artHTML(card, full) {
   if (S && S.artMode !== 'emoji' && PNG_READY.has(card.id)) {
-    return '<img class="art-img" src="img/cards/' + (full ? card.id : 'thumb/' + card.id) + '.jpg" alt="">';
+    const trim = card.set ? ' sticker sticker-' + card.rarity : '';
+    return '<img class="art-img' + trim + '" src="img/cards/' + (full ? card.id : 'thumb/' + card.id) + '.jpg" alt="">';
   }
   if (card.art && card.art.type === 'egg') {
     return '<div class="egg-art" style="' + eggStyle(card) + '"></div>';
@@ -269,6 +272,7 @@ function formationLineHTML(cardId) {
 
 let rbCache = { row: null, rate: false };
 function renderBattle() {
+  if (currentTab === 'battle' && typeof CollectionDesk !== 'undefined') CollectionDesk.render();
   const rowHTML = battleRowHTML();
   if (rbCache.row !== rowHTML) {
     rbCache.row = rowHTML;
@@ -345,7 +349,9 @@ function updateBattle() {
   const pct = Math.max(0, Math.min(100, monsterHp / maxHp * 100));
   const level = S.monsterLevel;
   const p = activePower();
-  const leftTxt = (p > 0 ? Math.max(0, monsterHp / p) : 0).toFixed(1);
+  const interval = intervalForPower(p);
+  const leftTxt = interval < 0.25 ? fmtInterval(interval) :
+    '下一抽 ' + (p > 0 ? Math.max(0, monsterHp / p) : 0).toFixed(1) + 's';
   const c = ubCache || (ubCache = {});
   if (c.level !== level) {
     c.level = level;
@@ -363,7 +369,7 @@ function updateBattle() {
   }
   if (c.leftTxt !== leftTxt) {
     c.leftTxt = leftTxt;
-    $id('monster-left').textContent = leftTxt;
+    $id('monster-clock').textContent = leftTxt;
   }
   renderTopbar();
 }
@@ -400,7 +406,7 @@ function rangeRowHTML(prefix, pMin, pMax, query) {
     '<span class="range-sep">~</span>' +
     '<input class="num-input" id="' + prefix + '-pmax" type="number" placeholder="最大" value="' + esc(pMax) + '">' +
     '<span class="sort-label">搜索</span>' +
-    '<input class="search-input" id="' + prefix + '-search" type="text" placeholder="输入卡名…" value="' + esc(query) + '">';
+    '<input class="search-input" id="' + prefix + '-search" type="text" placeholder="卡名或主题…" value="' + esc(query) + '">';
 }
 
 function keepFocus(focus) {
@@ -434,7 +440,7 @@ function passesFilters(c, f) {
   const p = formationPowerOf(c.id);
   if (f.pMin !== '' && p < +f.pMin) return false;
   if (f.pMax !== '' && p > +f.pMax) return false;
-  if (f.query && effName(c).indexOf(f.query) < 0) return false;
+  if (f.query && !effName(c).includes(f.query) && !c.set?.includes(f.query)) return false;
   return true;
 }
 
@@ -505,17 +511,25 @@ function updateGrid(el, htmls) {
 
 function renderCodex() {
   const focus = captureFocus();
-  rarityFilterHTML($id('codex-filters'), codexFilter, countOwned);
+  const series = c => codexSeries === 'all' || (codexSeries === 'star' ? S.stars[c.id] : (codexSeries === 'new') === !!c.set);
+  const subset = CARDS.filter(c=>!c.hidden && series(c));
+  rarityFilterHTML($id('codex-filters'), codexFilter, r=>{
+    const cards = r === 'all' ? subset : subset.filter(c=>effRarity(c)===r);
+    return {count:cards.filter(c=>S.owned[c.id]).length,total:cards.length};
+  });
   setInnerHTML($id('codex-state-filters'),
+    chipGroup('卡集', 'series', [['all','全部'],['new','本期新卡'],['old','往期'],['star','★ 星标']], codexSeries) +
     chipGroup('获得', 'own', [['all', '全部'], ['owned', '已获得'], ['missing', '未获得']], codexOwned) +
     chipGroup('编队', 'cpl', [['all', '全部'], ['ready', '可出战'], ['no', '未集齐']], codexComplete) +
     (shinyCountOf() > 0 ? chipGroup('异色', 'shiny', [['all', '全部'], ['only', '异色']], codexShiny) : ''));
   setInnerHTML($id('codex-range-filters'), rangeRowHTML('codex', codexPowerMin, codexPowerMax, codexQuery));
   const owned = countOwned('all');
   const pct = owned.total ? Math.round(owned.count / owned.total * 100) : 0;
-  $id('codex-head').innerHTML = '<div class="codex-progress"><span>收集 ' + owned.count + ' / ' + owned.total + '（' + pct + '%）</span><div class="bar"><div class="bar-fill" style="width:' + pct + '%"></div></div></div>';
+  const progress = subset.filter(c=>S.owned[c.id]).length;
+  const extra = codexSeries === 'all' ? '' : ' · 当前卡集 ' + progress + ' / ' + subset.length;
+  $id('codex-head').innerHTML = '<div class="codex-progress"><span>收集 ' + owned.count + ' / ' + owned.total + '（' + pct + '%）' + extra + '</span><div class="bar"><div class="bar-fill" style="width:' + pct + '%"></div></div></div>';
   const pool = sortedCards(CARDS.filter(c =>
-    !c.hidden &&
+    !c.hidden && series(c) &&
     (codexFilter === 'all' || effRarity(c) === codexFilter) &&
     passesFilters(c, { owned: codexOwned, complete: codexComplete, shiny: codexShiny, pMin: codexPowerMin, pMax: codexPowerMax, query: codexQuery })
   ), codexSort);
@@ -933,7 +947,7 @@ function closeViewer() {
 
 function frontHTML(c) {
   return     '<div class="v-art">' + artHTML(c, true) + '</div>' +
-    '<div class="v-no">NO.' + c.no + '</div>' +
+    '<div class="v-no">NO.' + c.no + (c.set ? ' · ' + c.set : '') + '</div>' +
     '<div class="v-name">' + effName(c) + '</div>' +
     rarityTagHTML(effRarity(c)) +
     '<div class="v-line">基础战力 <b>' + basePowerOf(c) + '</b></div>' +

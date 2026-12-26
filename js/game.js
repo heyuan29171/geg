@@ -47,7 +47,11 @@ function formationPowerFull(cardId) {
 function activePower() { return formationPowerOf(S.activeCenter); }
 
 function battleInterval() {
-  const P = Math.max(activePower(), 1);
+  return intervalForPower(activePower());
+}
+
+function intervalForPower(power) {
+  const P = Math.max(power, 1);
   const iv = CONFIG.INTERVAL_BASE * Math.pow(Math.max(P0, 1) / P, CONFIG.INTERVAL_EXP);
   return Math.max(CONFIG.MIN_INTERVAL, Math.min(CONFIG.INTERVAL_BASE, iv));
 }
@@ -70,6 +74,14 @@ function pickCard(rarityId) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+function recordDuplicate(r) {
+  const frag = RARITIES[r.id].frag;
+  S.fragments += frag;
+  S.fragEarnedTotal = (S.fragEarnedTotal || 0) + frag;
+  S.stamps[r.id] = (S.stamps[r.id] || 0) + 1;
+  return frag;
+}
+
 function doDraw(opts) {
   const silent = opts && opts.silent;
   S.totalPulls++;
@@ -87,12 +99,7 @@ function doDraw(opts) {
   if (isNew && typeof bossNewCard === 'function') bossNewCard(card);
   const shiny = rollShiny(card);
   S.rarityCounts[r.id]++;
-  let frag = 0;
-  if (!isNew) {
-    frag = RARITIES[r.id].frag;
-    S.fragments += frag;
-    S.fragEarnedTotal = (S.fragEarnedTotal || 0) + frag;
-  }
+  const frag = isNew ? 0 : recordDuplicate(r);
   if (!silent) {
     S.log.unshift({ t: Date.now(), cardId: card.id, isNew, frag });
     S.log = S.log.slice(0, 12);
@@ -411,12 +418,7 @@ function doNestDraw(nest) {
   if (isNew && typeof bossNewCard === 'function') bossNewCard(card);
   const shiny = rollShiny(card);
   S.rarityCounts[r.id]++;
-  let frag = 0;
-  if (!isNew) {
-    frag = RARITIES[r.id].frag;
-    S.fragments += frag;
-    S.fragEarnedTotal = (S.fragEarnedTotal || 0) + frag;
-  }
+  const frag = isNew ? 0 : recordDuplicate(r);
   S.log.unshift({ t: Date.now(), cardId: card.id, isNew, frag });
   S.log = S.log.slice(0, 12);
   return { card, r, isNew, frag, shiny };

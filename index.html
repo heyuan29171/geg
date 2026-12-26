@@ -6,6 +6,7 @@
 <title>geg</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e2e8f0'/%3E%3Cellipse cx='32' cy='37' rx='15' ry='20' fill='%23ffffff' stroke='%2394a3b8' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/collection.css">
 </head>
 <body>
 
@@ -37,15 +38,16 @@
           <img id="monster-img" src="img/monsters/monster.jpg" alt="怪物" title="点击怪物缩短下一抽 0.5 秒">
           <div class="monster-name">怪物 <span id="monster-level">Lv.1</span></div>
           <div class="hpbar"><div class="hpbar-fill" id="monster-hp"></div></div>
-          <div class="monster-timer">下一抽 <b id="monster-left">10.0</b>s <span class="hint">点击怪物 −0.5s</span></div>
+          <div class="monster-timer"><span id="monster-clock">下一抽 <b id="monster-left">10.0s</b></span> <span class="hint">点击怪物 −0.5s</span></div>
         </div>
         <div class="row-caption" id="row-caption"></div>
         <div class="battle-row" id="battle-row"></div>
         <div class="quick-actions">
           <button class="btn primary" id="btn-spend-frag">用 10 碎片立即出战</button>
           <button class="btn" id="btn-spend-all-frag">用全部碎片抽卡</button>
-          <span class="hint">重复卡片会转化为碎片</span>
+          <span class="hint">重复卡获得碎片和印记</span>
         </div>
+        <div id="collection-desk"></div>
         <div class="battle-log" id="battle-log"></div>
       </div>
       <aside class="side">
@@ -316,6 +318,7 @@
 <script src="js/rogue.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/tutorial.js"></script>
+<script src="js/collection.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
