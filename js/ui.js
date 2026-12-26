@@ -187,21 +187,19 @@ function onReward(res) {
   }
   const order = res.r.order;
   const now = Date.now();
-  if (res.isNew || order >= 3) {
+  if (res.isNew || order >= 4 || (order >= 3 && currentTab === 'battle')) {
     if (now - lastToastAt >= 1200) {
       lastToastAt = now;
       const tag = res.isNew ? '<b>新卡！</b>' : '';
       toast(tag + rarityTagHTML(res.r.id) + ' · ' + res.card.name, 'rc-' + res.r.id, 4500);
     }
-  } else if (now - lastToastAt >= 1200) {
-    lastToastAt = now;
-    toast(res.card.name + (res.frag ? ' +' + res.frag + ' 碎片' : ''), 'rc-' + res.r.id, 3000);
   }
   renderSoon();
 }
 
 let tbCache = {};
 function renderTopbar() {
+  if (typeof Campus !== "undefined") Campus.progress();
   const power = fmtBig(activePower());
   const interval = fmtInterval(battleInterval());
   const frag = fmtBig(S.fragments);
@@ -213,7 +211,10 @@ function renderTopbar() {
   const btn = $id('btn-spend-all-frag');
   const draws = Math.floor(bulkFragments() / CONFIG.FRAG_COST_PER_DRAW);
   const capped = Math.min(draws, CONFIG.MAX_FRAG_DRAWS);
-  const label = (S.albumReserve ? '预留 5000 万，使用余量（' : '用全部碎片抽卡（') + bulkFragments() + ' 碎片 → ' + capped + ' 抽' + (draws > CONFIG.MAX_FRAG_DRAWS ? '，单次上限 ' + CONFIG.MAX_FRAG_DRAWS + ' 抽' : '') + '）';
+  const label = (S.albumReserve ? '预留 5000 万 · ' : '') + '连抽 ×' + capped.toLocaleString() +
+    (draws > capped ? ' · 上限' : '');
+  const detail = '可用 ' + bulkFragments().toLocaleString() + ' 碎片，每抽 10 碎片';
+  if (btn.title !== detail) btn.title = detail;
   const disabled = draws < 1;
   if (tbCache.btnLabel !== label) { tbCache.btnLabel = label; btn.textContent = label; }
   if (tbCache.btnDisabled !== disabled) { tbCache.btnDisabled = disabled; btn.disabled = disabled; }
@@ -511,6 +512,7 @@ function updateGrid(el, htmls) {
 }
 
 function renderCodex() {
+  if (typeof Campus !== 'undefined') Campus.updateFilters('codex');
   const focus = captureFocus();
   const series = c => codexSeries === 'all' || (codexSeries === 'star' ? S.stars[c.id] : (codexSeries === 'new') === !!c.set);
   const subset = CARDS.filter(c=>!c.hidden && series(c));
@@ -518,8 +520,9 @@ function renderCodex() {
     const cards = r === 'all' ? subset : subset.filter(c=>effRarity(c)===r);
     return {count:cards.filter(c=>S.owned[c.id]).length,total:cards.length};
   });
+  setInnerHTML($id('codex-series'),
+    chipGroup('卡集', 'series', [['all','全部'],['new','本期新卡'],['old','往期'],['star','★ 星标']], codexSeries));
   setInnerHTML($id('codex-state-filters'),
-    chipGroup('卡集', 'series', [['all','全部'],['new','本期新卡'],['old','往期'],['star','★ 星标']], codexSeries) +
     chipGroup('获得', 'own', [['all', '全部'], ['owned', '已获得'], ['missing', '未获得']], codexOwned) +
     chipGroup('编队', 'cpl', [['all', '全部'], ['ready', '可出战'], ['no', '未集齐']], codexComplete) +
     (shinyCountOf() > 0 ? chipGroup('异色', 'shiny', [['all', '全部'], ['only', '异色']], codexShiny) : ''));
@@ -555,6 +558,7 @@ function renderCodex() {
 }
 
 function renderBackpack() {
+  if (typeof Campus !== 'undefined') Campus.updateFilters('bag');
   const focus = captureFocus();
   rarityFilterHTML($id('bag-filters'), bagFilter, countOwned);
   setInnerHTML($id('bag-state-filters'),

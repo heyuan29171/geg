@@ -8,17 +8,19 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/collection.css">
 <link rel="stylesheet" href="css/album.css">
+<link rel="stylesheet" href="css/campus.css">
 </head>
 <body>
 
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs><clipPath id="rabbit" clipPathUnits="objectBoundingBox">
+    <path transform="scale(.002445 .00216)" d="M60 196 Q16 161 20 100 Q20 76 38 54 Q49 3 95 10 Q151 23 136 80 L124 143 Q167 131 189 159 Q198 127 260 91 Q302 72 327 93 Q398 93 393 145 Q384 207 294 220 Q310 318 230 345 Q263 373 214 389 Q218 447 177 453 Q157 455 143 436 Q92 456 93 386 Q52 386 72 344 Q-25 295 60 196Z"/>
+  </clipPath></defs>
+</svg>
 <header class="topbar">
-  <div class="brand">geg</div>
-  <div class="top-stats">
-    <span class="stat">战力 <b id="ts-power">0</b></span>
-    <span class="stat">间隔 <b id="ts-interval">--</b></span>
-    <span class="stat">碎片 <b id="ts-frag">0</b></span>
-    <span class="stat">击杀 <b id="ts-kills">0</b></span>
-  </div>
+ <div class="campus-bar">
+  <div class="brand"><svg viewBox="0 0 48 48" aria-hidden="true"><g stroke="#273f48" stroke-width="2.6" stroke-linejoin="round"><path fill="#fffaf0" d="M26 7C14 4 3 23 5 33c2 12 25 15 33 4S37 10 26 7Z"/><circle cx="23" cy="29" r="11" fill="#ffcc58"/><path d="M18 26v2m10-2v2m-8 4q3 4 6 0" fill="none" stroke-linecap="round"/><path fill="#6cbe91" d="M28 9Q32-1 43 4Q39 13 28 9Z"/></g></svg>geg</div>
+
   <nav class="tabs">
     <button class="tab-btn active" data-tab="battle">战斗</button>
     <button class="tab-btn" data-tab="rogue">冒险</button>
@@ -29,61 +31,88 @@
     <button class="tab-btn" data-tab="shop">商店</button>
     <button class="tab-btn" data-tab="settings">设置</button>
   </nav>
+  <div class="campus-tools">
+    <button id="mobile-shelf" data-jump="codex" aria-label="查看图鉴进度"></button>
+    <button type="button" id="theme-shortcut" aria-label="切换明暗主题" title="切换明暗主题"></button>
+    <button type="button" id="full-screen" aria-label="切换全屏" title="切换全屏"></button>
+  </div>
+ </div>
 </header>
 
 <main>
+  <div class="top-stats">
+    <span class="stat"><span>战力 </span><b id="ts-power">0</b></span>
+    <span class="stat"><span>抽速 </span><b id="ts-interval">--</b></span>
+    <span class="stat"><span>碎片 </span><b id="ts-frag">0</b></span>
+    <span class="stat"><span>击杀 </span><b id="ts-kills">0</b></span>
+      <button class="shelf-link" type="button" data-jump="codex"><span>图鉴进度</span><b id="shelf-count"></b><span class="shelf-track"><i id="shelf-fill"></i></span></button>
+  </div>
   <section id="tab-battle" class="tab active">
     <div class="battle-layout">
       <div class="panel battle-stage">
         <div class="monster-box">
+          <span class="campus-live">自动战斗</span>
+          <div class="mascot">
           <img id="monster-img" src="img/monsters/monster.jpg" alt="怪物" title="点击怪物缩短下一抽 0.5 秒">
+          </div>
           <div class="monster-name">怪物 <span id="monster-level">Lv.1</span></div>
           <div class="hpbar"><div class="hpbar-fill" id="monster-hp"></div></div>
           <div class="monster-timer"><span id="monster-clock">下一抽 <b id="monster-left">10.0s</b></span> <span class="hint">点击怪物 −0.5s</span></div>
         </div>
-        <div class="row-caption" id="row-caption"></div>
+        <div class="squad-title"><div class="row-caption" id="row-caption"></div><button class="squad-link" data-jump="backpack">更换编队 ›</button></div>
         <div class="battle-row" id="battle-row"></div>
         <div class="quick-actions">
-          <button class="btn primary" id="btn-spend-frag">用 10 碎片立即出战</button>
+          <button class="btn primary" id="btn-spend-frag">单抽 · 10 碎片</button>
           <button class="btn" id="btn-spend-all-frag">用全部碎片抽卡</button>
           <span class="hint">重复卡获得碎片和印记</span>
         </div>
         <div id="album-display"></div>
         <div id="collection-desk"></div>
+        <h3 class="log-title">最近掉落</h3>
         <div class="battle-log" id="battle-log"></div>
       </div>
       <aside class="side">
-        <h3>出战编队</h3>
-        <div class="panel" id="formation-info"></div>
-        <h3>战斗统计</h3>
-        <div class="panel stats-panel">
+        <div class="side-block"><h3>出战编队</h3><div class="panel" id="formation-info"></div></div>
+        <div class="side-block"><h3>战斗统计</h3><div class="panel stats-panel">
           <div class="kv"><span>总战斗</span><b id="st-pulls">0</b></div>
           <div class="kv"><span>总击杀</span><b id="st-kills">0</b></div>
           <div class="kv"><span>白 / 绿 / 蓝</span><b id="st-lower">-</b></div>
           <div class="kv"><span>紫 / 金 / 红</span><b id="st-upper">-</b></div>
           <div class="kv"><span>黑 / 炫彩</span><b id="st-top">-</b></div>
 <div class="kv"><span>异色 / 彩蛋</span><b id="st-shiny">0 / 0</b></div>
-        </div>
-        <h3>掉落概率</h3>
-        <div class="panel" id="rate-panel"></div>
+        </div></div>
+        <div class="side-block"><h3>掉落概率</h3><div class="panel" id="rate-panel"></div></div>
       </aside>
     </div>
   </section>
 
   <section id="tab-codex" class="tab">
+    <div class="filter-box">
+    <div class="filter-row" id="codex-series"></div>
     <div class="filter-row" id="codex-filters"></div>
+    <div class="filter-toolbar">
+    <div class="filter-row" id="codex-sorts"></div>
+    <button class="more-filter" aria-expanded="false" aria-controls="codex-advanced">更多筛选</button>
+    </div>
+    <div id="codex-advanced" class="advanced" hidden>
     <div class="filter-row" id="codex-state-filters"></div>
     <div class="filter-row" id="codex-range-filters"></div>
-    <div class="filter-row" id="codex-sorts"></div>
+    </div></div>
     <div id="codex-head" class="codex-head"></div>
     <div class="codex-grid" id="codex-grid"></div>
   </section>
 
   <section id="tab-backpack" class="tab">
+    <div class="filter-box">
     <div class="filter-row" id="bag-filters"></div>
+    <div class="filter-toolbar">
+    <div class="filter-row" id="bag-sorts"></div>
+    <button class="more-filter" aria-expanded="false" aria-controls="bag-advanced">更多筛选</button>
+    </div>
+    <div id="bag-advanced" class="advanced" hidden>
     <div class="filter-row" id="bag-state-filters"></div>
     <div class="filter-row" id="bag-range-filters"></div>
-    <div class="filter-row" id="bag-sorts"></div>
+    </div></div>
     <div class="bag-list" id="bag-list"></div>
   </section>
 
@@ -161,7 +190,7 @@
     </div>
     <div class="panel">
       <h3>怎么玩（新手三步）</h3>
-      <p><b>① 看战斗</b>：左上角是怪物和血条，自动战斗每打死一只掉一张卡。点击怪物可提前击杀（每次缩短 0.5 秒）。</p>
+      <p><b>① 看战斗</b>：战斗页上方有怪物和血条，自动战斗每打死一只掉一张卡。点击怪物可提前击杀（每次缩短 0.5 秒）。</p>
       <p><b>② 集卡片</b>：卡片有稀有度（白 < 绿 < 蓝 < 紫 < 金 < 红 < 黑 < 炫彩），重复的卡自动变成碎片。10 碎片可以抽卡一次，也可以在背包里观赏每张卡的 3D 卡片。</p>
       <p><b>③ 配编队</b>：每张卡有需求编队，编队按已拥有成员出战（成员越多越强）。集齐编队后全员上阵、战力最高。在背包里按「编队战力」排序，把最强的设为出战，战斗间隔就会缩短、抽卡更快。</p>
     </div>
@@ -173,7 +202,7 @@
       <p><b>离线收益</b>：按线上抽卡速度的 1/3 折算为碎片，最多累计 8 小时，回来自动入账。</p>
     </div>
     <div class="panel">
-      <h3>掉落概率（无保底，纯随机）</h3>
+      <h3>基础掉落概率</h3>
       <div id="settings-rates"></div>
       <p class="hint" style="margin-top:8px">金卡及以上未获得前在图鉴中保持神秘；红卡约 1.6 万场、黑卡约 65 万场、炫彩约 327 万场出一张。</p>
     </div>
@@ -323,6 +352,7 @@
 <script src="js/tutorial.js"></script>
 <script src="js/collection.js"></script>
 <script src="js/album.js"></script>
+<script src="js/campus.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

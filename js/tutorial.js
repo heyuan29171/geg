@@ -23,7 +23,7 @@ const Tutorial = (function () {
     frag: {
       sel: '#btn-spend-frag',
       title: '碎片攒够了！',
-      body: '点击下面的「<b>用 10 碎片立即出战</b>」按钮，用碎片抽一张卡。<br>（如果不在战斗页，先点顶部「战斗」）',
+      body: '点击「<b>单抽 · 10 碎片</b>」按钮，用碎片抽一张卡。<br>（如果不在战斗页，先点顶部「战斗」）',
     },
     'bag-hint': {
       sel: null,
@@ -48,7 +48,7 @@ const Tutorial = (function () {
         return btns.length ? btns[0] : null;
       },
       title: '换上最强编队',
-      body: '最上面这一行就是当前<b>战力最高的编队</b>。<br>点击它右边的「<b>设为出战</b>」按钮换上去。',
+      body: '第一张卡对应当前<b>战力最高的编队</b>。<br>点击这张卡的「<b>设为出战</b>」按钮换上去。',
     },
     view: {
       sel: '.bag-art',

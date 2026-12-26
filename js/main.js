@@ -56,6 +56,8 @@ function bindEvents() {
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       btn.classList.add('active');
       currentTab = btn.dataset.tab;
+      heavyRenderAt = 0;
+      window.scrollTo(0, 0);
       $id('tab-' + currentTab).classList.add('active');
       renderAll();
     });
@@ -161,9 +163,11 @@ function bindEvents() {
   bindSortRow($id('codex-sorts'), codexSort, renderCodex);
   bindSortRow($id('bag-sorts'), bagSort, renderBackpack);
 
-  $id('codex-state-filters').addEventListener('click', e => {
+  $id('codex-series').addEventListener('click', e => {
     const series = e.target.closest('[data-series]');
     if (series) { codexSeries = series.dataset.series; renderCodex(); return; }
+  });
+  $id('codex-state-filters').addEventListener('click', e => {
     const own = e.target.closest('[data-own]');
     if (own) { codexOwned = own.dataset.own; renderCodex(); return; }
     const sh = e.target.closest('[data-shiny]');
