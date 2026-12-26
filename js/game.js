@@ -74,13 +74,73 @@ function pickCard(rarityId) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+// One bit per sticker, no ordering within a photo.
+function photoSize(mask) {
+  let n=0;
+  while (mask) { mask &= mask-1; n++; }
+  return n;
+}
+const PHOTO_CHOICES=Array.from({length:256},(_,i)=>i).filter(i=>photoSize(i)===3);
+const PHOTO_LIMIT=7;
+function photoDay() {
+  const d=new Date();
+  return Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);
+}
+function photoAnswer(page,day) {
+  // One permutation of all 56 answers per eight weeks, independent of combat RNG.
+  const offset=ALBUM.indexOf(page)*11;
+  const n=(day*23+offset)%56;
+  return PHOTO_CHOICES[(n*7+Math.floor(n/8))%56];
+}
+function photoState(page,day=photoDay()) {
+  const old=S.photos[page.key];
+  const guesses=old?.day===day ? old.guesses : [];
+  const answer=photoAnswer(page,day);
+  const won=guesses.includes(answer);
+  const rows=guesses.map(mask=>({mask,hits:photoSize(mask & answer)}));
+  const possible=PHOTO_CHOICES.filter(x=>rows.every(r=>photoSize(x&r.mask)===r.hits));
+  const allowed=possible.reduce((a,b)=>a|b,0);
+  const certain=possible.reduce((a,b)=>a&b,255);
+  return {day,rows,possible,allowed,certain,won,done:won||rows.length>=PHOTO_LIMIT,answer};
+}
+function photoSubmit(page,mask,day) {
+  if (day!==photoDay() || !page.cards.every(c=>S.owned[c.id])) return false;
+  const state=photoState(page,day);
+  if (state.done || !state.possible.includes(mask)) return false;
+  const old=S.photos[page.key];
+  const won=mask===state.answer;
+  S.photos[page.key]={
+    day, guesses:state.rows.map(r=>r.mask).concat(mask),
+    coupon:won || !!old?.coupon, wins:(old?.wins||0)+Number(won),
+    prints:old?.prints || [], pinned:old?.pinned || 0,
+    cover:won ? mask : old?.cover||0
+  };
+  return true;
+}
+function photoHint(possible) {
+  let best,score=Infinity;
+  for (const guess of possible) {
+    const bins=[0,0,0,0];
+    for (const m of possible) bins[photoSize(m&guess)]++;
+    const worst=Math.max(...bins);
+    if (worst<score) { score=worst; best=guess; }
+  }
+  return best;
+}
+
 function albumOffer(page, count=ownedCardCount()) {
   const level=S.album[page.key] || 0;
   const held=page.cards.filter(c=>S.owned[c.id]>0).length;
   const required=[360,390,ALBUM_GOAL][Math.min(level,2)];
   const ready=count>=required && held===page.cards.length;
-  const price=ALBUM_PRICES[Math.min(level,3)];
+  const price=ALBUM_PRICES[Math.min(level,3)] * (S.photos[page.key]?.coupon ? 0.8 : 1);
   return {level,held,required,ready,price};
+}
+
+function albumPrintReady(page) {
+  const rec=S.photos[page.key];
+  return !!rec?.cover && !rec.prints.includes(rec.cover) &&
+    CARDS.every(c=>c.hidden || S.stars[c.id]);
 }
 
 function albumBuy(key, expected, starId='') {
@@ -88,12 +148,17 @@ function albumBuy(key, expected, starId='') {
   if (!page) return false;
   const {level,ready,price}=albumOffer(page);
   if (!ready || level!==expected || level>=1e8 || S.fragments<price) return false;
-  if (level>=3) {
+  if (level>=3 && !starId) {
+    if (!albumPrintReady(page)) return false;
+    S.photos[key].prints.push(S.photos[key].cover);
+    S.photos[key].pinned=S.photos[key].cover;
+  } else if (level>=3) {
     const card=CARDS.find(c=>c.id===starId && !c.hidden);
     if (!card || !S.owned[starId] || S.stars[starId]) return false;
     S.stars[starId]=true;
   }
   S.fragments-=price;
+  if (S.photos[key]) S.photos[key].coupon=false;
   S.album[key]=level+1;
   S.albumDisplay=key;
   return true;

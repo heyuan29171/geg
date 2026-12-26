@@ -99,4 +99,39 @@ function run() {
   assert.equal(S.rogueWins,1000);
   assert.equal(checkAchievements(),0);
   assert.equal(S.fragments,0);
+  const page=ALBUM[0],today=photoDay();
+  assert.equal(new Set(PHOTO_CHOICES.map((_,i)=>photoAnswer(page,today+i))).size,56);
+  assert.equal(photoSubmit(page,photoAnswer(page,today),today),false);
+  for (const answer of PHOTO_CHOICES) {
+    let possible=PHOTO_CHOICES;
+    let solved=false;
+    for (let i=0;i<PHOTO_LIMIT;i++) {
+      const guess=photoHint(possible);
+      if (guess===answer) { solved=true; break; }
+      possible=possible.filter(m=>photoSize(m&guess)===photoSize(answer&guess));
+    }
+    assert.ok(solved);
+  }
+  S=defaultSave();
+  for (const c of CARDS) if (!c.hidden) S.owned[c.id]=1;
+  const answer=photoAnswer(page,today);
+  assert.equal(photoSubmit(page,answer,today-1),false);
+  assert.equal(photoSubmit(page,answer,today),true);
+  assert.equal(photoSubmit(page,answer,today),false);
+  S=sanitize(decodeSave(encodeSave(S)));
+  assert.equal(photoState(page).won,true);
+  assert.equal(photoState(page,today+1).rows.length,0);
+  S.fragments=4000000;
+  assert.equal(albumBuy(key,0),true);
+  assert.equal(S.fragments,0);
+  assert.equal(albumOffer(page).price,15000000);
+  S.album[key]=3;
+  S.fragments=60000000;
+  assert.equal(albumBuy(key,3),false);
+  for (const c of CARDS) if (!c.hidden) S.stars[c.id]=true;
+  assert.equal(albumBuy(key,3),true);
+  S=sanitize(decodeSave(encodeSave(S)));
+  assert.equal(albumBuy(key,4),false);
+  assert.equal(S.fragments,30000000);
+  assert.equal(S.photos[key].prints.length,1);
 }

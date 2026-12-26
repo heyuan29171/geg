@@ -68,6 +68,7 @@ function defaultSave() {
     artMode: 'img',
     anim: true,
     rogueAuto: false,
+    photos: {},
     album: {},
     albumDisplay: '',
     albumReserve: false,
@@ -120,6 +121,7 @@ function sanitize(raw) {
     artMode: raw.artMode === 'emoji' ? 'emoji' : 'img',
     anim: raw.anim !== false,
     rogueAuto: !!raw.rogueAuto,
+    photos: {},
     album: {},
     albumDisplay: '',
     albumReserve: false,
@@ -158,6 +160,24 @@ function sanitize(raw) {
   s.rogueWins = Math.max(num(raw.rogueWins, 0, 0, 1e12), s.rogueBest?.wave || 0,
     s.achievements['rogue-1000'] ? 1000 : 0);
   for (const page of ALBUM) {
+    const photo=raw.photos?.[page.key];
+    if (photo && page.cards.every(c=>s.owned[c.id])) {
+      const day=num(photo.day,0,0,1000000);
+      const guesses=[];
+      const answer=photoAnswer(page,day);
+      if (Array.isArray(photo.guesses)) {
+        for (const mask of photo.guesses.slice(0,PHOTO_LIMIT)) {
+          if (!PHOTO_CHOICES.includes(mask) || guesses.includes(mask) || guesses.includes(answer)) break;
+          guesses.push(mask);
+        }
+      }
+      const wins=num(photo.wins,0,0,1000000);
+      const prints=Array.isArray(photo.prints) ?
+        [...new Set(photo.prints.slice(0,56).filter(x=>PHOTO_CHOICES.includes(x)))] : [];
+      s.photos[page.key]={day,guesses,wins,prints,coupon:wins>0 && photo.coupon===true,
+        pinned:prints.includes(photo.pinned) ? photo.pinned : 0,
+        cover:wins && PHOTO_CHOICES.includes(photo.cover) ? photo.cover : 0};
+    }
     const level = num(raw.album?.[page.key], 0, 0, 1e8);
     if (level && page.cards.every(c=>s.owned[c.id])) s.album[page.key]=level;
   }

@@ -19,8 +19,23 @@
 .album-strip .album-item { width:36px; font-size:0; gap:0 }
 .album-strip .emoji-art,.album-art .emoji-art { font-size:24px }
 .album-line .btn:disabled { opacity:.6; cursor:default }
+.photo-card { display:grid; align-items:end; justify-items:stretch; min-width:0; gap:4px; padding:5px; border:2px solid transparent; background:none; border-radius:12px; color:inherit; cursor:pointer; font:inherit }
+.photo-card:hover:not(:disabled) { border-color:#8984bc }
+.photo-card[aria-pressed=true] { background:#dedbff; border-color:#524bb7; color:#373076 }
+.photo-card:disabled { opacity:.45; filter:grayscale(1); cursor:default }
+.photo-card small { font-weight:bold; min-height:16px; font-size:11px }
+.photo-game { margin:10px 0 16px; border:1px solid var(--line); padding:12px; border-radius:14px; font-size:13px }
+.photo-game p { margin:8px 0 }
+.photo-row { display:flex; gap:10px; justify-content:space-between; border-top:1px dashed var(--line); padding:4px 0 }
+.photo-row b { flex:none }
+.photo-note { margin:8px 0; color:var(--muted) }
+.photo-history { display:flex; flex-wrap:wrap; gap:6px; max-height:165px; overflow:auto; margin:8px 0 }
+.photo-history button { font-size:12px; padding:5px 9px }
 @media(max-width:850px){
  .album-sheet { grid-template-columns:repeat(4,minmax(0,1fr)); padding:9px }
  .album-line { gap:6px }
  .album-strip b { font-size:12px }
+ .photo-card { padding:2px }
+ .photo-card .album-item { font-size:11px }
+ .photo-game { padding:9px }
 }
