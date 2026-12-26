@@ -74,6 +74,12 @@ function pickCard(rarityId) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+function stampCost(order, missing) {
+  const normal = [12,18,16,18,17,18,13,3][order];
+  if (order !== RARITIES.black.order || missing <= 0) return normal;
+  return Math.min(normal, 2 + Math.ceil(missing / 2));
+}
+
 function recordDuplicate(r) {
   const frag = RARITIES[r.id].frag;
   S.fragments += frag;

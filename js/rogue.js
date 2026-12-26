@@ -300,7 +300,7 @@ function rogueShowGoal() {
   if (sub) {
     const R = S.rogue;
     sub.textContent = (!R || R.lastGoal == null)
-      ? '自定义立约 4~99 波后开打（默认 100）；未达承诺（含主动撤退）将失去本段赚到的全部金币。取消则本局作废、无得无损'
+      ? '自定义立约 4~99 波后开打（默认 4）；未达承诺（含主动撤退）将失去本段赚到的全部金币。取消则本局作废、无得无损'
       : '上一契约（' + R.lastGoal + ' 波）已兑现，已赚金币锁定。续约 4~99 波继续，取消即全额结算离场';
   }
   m.classList.remove('hidden');

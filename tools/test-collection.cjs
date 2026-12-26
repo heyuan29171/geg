@@ -14,6 +14,12 @@ function run() {
   S = defaultSave();
   gameInit();
   assert.equal(P0,19.5);
+  assert.equal(stampCost(6,46),13);
+  assert.equal(stampCost(6,10),7);
+  assert.equal(stampCost(6,1),3);
+  assert.equal(stampCost(6,0),13);
+  assert.equal(stampCost(5,1),18);
+  assert.equal(new Set(CONFIG.ACHIEVEMENTS.map(a=>a.id)).size,CONFIG.ACHIEVEMENTS.length);
   const batch=CARDS.filter(c=>c.id.startsWith('day-'));
   assert.equal(batch.length,136);
   const bins=ROGUE_MECH_ORDER.map(m=>batch.filter(c=>rogueMechanic(c)===m).length);

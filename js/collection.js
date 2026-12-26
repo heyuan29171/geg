@@ -1,6 +1,6 @@
 // Duplicate rewards are tracked separately from fragments and rarity statistics.
 const CollectionDesk = (() => {
-  const costs = [12,18,16,18,17,18,13,3];
+  const costs = [];
   const scenes = [['原野',0],['晴空',3],['落霞',12],['极光',40],['星海',100]];
   const pool = CARDS.filter(c=>!c.hidden);
   const tiers = RARITY_LIST.map(r=>pool.filter(c=>c.rarity===r.id && !c.start));
@@ -20,6 +20,7 @@ const CollectionDesk = (() => {
     if (data && previous===S && key===data.key) return data;
     previous=S;
     const missing=tiers.map(cards=>cards.filter(c=>!S.owned[c.id]));
+    missing.forEach((list,i)=>{ costs[i]=stampCost(i,list.length); });
     const teams=pool.filter(c=>c.formation.length && S.owned[c.id]).map(c=>({
       c, need:formationCardsOf(c.id).filter(m=>!S.owned[m.id]), full:formationPowerFull(c.id)
     }));
@@ -55,7 +56,7 @@ const CollectionDesk = (() => {
     const options=list.slice().sort((a,b)=>Number(d.priority.has(b.id))-Number(d.priority.has(a.id)));
     const selected=options.find(c=>c===target);
     const ready=count(tier)>=costs[tier];
-    const intro='<p>抽卡或开蛋时，每张重复卡额外给 1 枚同色印记。白至紫可点选，金及以上随机补一张缺卡。</p>';
+    const intro='<p>抽卡或开蛋时，每张重复卡额外给 1 枚同色印记。白至紫可点选，金及以上随机补一张缺卡。黑卡缺得越少，补卡越便宜，最低 3 枚。</p>';
     let html=intro+'<div class="cd-tabs">'+tabs+'</div>';
     if (!list.length) {
       const cards=starPool[tier].filter(c=>S.owned[c.id]);
